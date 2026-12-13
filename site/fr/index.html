@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Float — Gardez vos images de référence sous les yeux</title>
+    <meta
+      name="description"
+      content="Float est un petit visionneur d'images toujours au premier plan, pour macOS et Windows. Gardez vos références visibles sans transformer le visionneur en un énième espace de travail."
+    />
+    <meta name="theme-color" content="#0b0c10" />
+    <link rel="canonical" href="https://zacaria.github.io/float/fr/" />
+    <link rel="alternate" hreflang="en" href="https://zacaria.github.io/float/" />
+    <link rel="alternate" hreflang="fr" href="https://zacaria.github.io/float/fr/" />
+    <link rel="alternate" hreflang="x-default" href="https://zacaria.github.io/float/" />
+    <link rel="icon" href="../assets/float-icon.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <!-- Cloudflare Web Analytics -->
+    <script
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "2661654f2abc4b2ca52875cb95458fbf"}'
+    ></script>
+    <!-- End Cloudflare Web Analytics -->
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="site-header">
+        <a class="brand-lockup" href="#top" aria-label="Accueil Float">
+          <img class="brand-mark" src="../assets/float-icon.png" alt="" />
+          <span class="brand-copy">
+            <strong>Float</strong>
+            <span>Visionneur de références</span>
+          </span>
+        </a>
+
+        <div class="header-actions">
+          <nav class="site-nav" aria-label="Navigation principale">
+            <a href="#whats-new">Nouveautés</a>
+            <a href="#details">Pourquoi Float</a>
+            <a href="#usages">Usages</a>
+            <a href="https://github.com/Zacaria/float/releases">Versions</a>
+          </nav>
+          <nav class="lang-switch" aria-label="Langue">
+            <a href="../" hreflang="en" lang="en">EN</a>
+            <a href="./" hreflang="fr" lang="fr" aria-current="page">FR</a>
+          </nav>
+          <a class="header-cta" href="#download">Télécharger</a>
+        </div>
+      </header>
+
+      <main id="top">
+        <section class="hero" id="download">
+          <div class="hero-copy">
+            <div class="availability">
+              <span class="availability-dot" aria-hidden="true"></span>
+              Disponible pour macOS et Windows
+            </div>
+            <h1>Gardez la référence.<br /><span>Perdez le fouillis.</span></h1>
+            <p class="hero-body">
+              J'ai fait Float parce que trop d'images de référence disparaissaient
+              derrière mon éditeur. Il s'ouvre vite, reste au-dessus de votre
+              espace de travail et garde ses commandes hors de l'image tant
+              qu'elles ne servent pas.
+            </p>
+
+            <div
+              class="hero-downloads"
+              role="group"
+              aria-label="Télécharger Float"
+            >
+              <a
+                class="download-button download-primary"
+                href="https://github.com/Zacaria/float/releases/latest/download/Float-macos-universal.dmg"
+              >
+                <span class="download-icon" aria-hidden="true">⌘</span>
+                <span>
+                  <small>macOS · Apple Silicon + Intel</small>
+                  <strong>Télécharger le DMG universel</strong>
+                </span>
+                <span class="download-arrow" aria-hidden="true">↘</span>
+              </a>
+              <a
+                class="download-button"
+                href="https://github.com/Zacaria/float/releases/latest/download/Float-windows-x64-setup.exe"
+              >
+                <span
+                  class="download-icon download-icon-windows"
+                  aria-hidden="true"
+                  >⊞</span
+                >
+                <span>
+                  <small>Windows · x64</small>
+                  <strong>Télécharger l'installateur</strong>
+                </span>
+                <span class="download-arrow" aria-hidden="true">↘</span>
+              </a>
+            </div>
+
+            <p class="hero-usage-notice">Float envoie un signal anonyme au lancement puis une fois par jour (version, système, fonctions activées) pour savoir qu'il sert. Un seul interrupteur dans les Réglages le coupe.</p>
+
+            <div class="hero-trust">
+              <span>Signé et notarisé sur macOS</span>
+              <span>Aucun compte</span>
+              <span>Dernière version&nbsp;: v0.3.0</span>
+              <a href="https://github.com/Zacaria/float/releases/latest"
+                >Tous les fichiers de la version ↗</a
+              >
+            </div>
+          </div>
+
+          <div
+            class="hero-visual"
+            role="img"
+            aria-label="Visionneur Float affichant une image de référence à côté de son panneau de réglages"
+          >
+            <div class="stage-grid" aria-hidden="true"></div>
+            <p class="stage-caption stage-caption-top" aria-hidden="true">
+              Toujours au-dessus de votre espace de travail
+            </p>
+            <p class="stage-caption stage-caption-side" aria-hidden="true">
+              Les commandes apparaissent quand elles servent
+            </p>
+
+            <section class="app-window viewer-window" aria-hidden="true">
+              <div class="window-chrome">
+                <div class="window-lights">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="window-title">figma_shortcuts_cheatsheet.png</span>
+              </div>
+              <div class="viewer-canvas">
+                <img src="../assets/figma_shortcuts_cheatsheet.png" alt="" />
+                <div class="viewer-status">Épinglée</div>
+                <div class="viewer-toolbar">
+                  <span>Précédent</span>
+                  <span>Diaporama · 10 s</span>
+                  <span>Suivant</span>
+                </div>
+              </div>
+            </section>
+
+            <aside class="app-window settings-window" aria-hidden="true">
+              <div class="window-chrome">
+                <div class="window-lights">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="window-title">Réglages de Float</span>
+              </div>
+              <div class="settings-mini">
+                <div class="settings-mini-tabs">
+                  <span class="active">Comportement</span>
+                  <span>Apparence</span>
+                </div>
+                <div class="settings-mini-pane">
+                  <div class="settings-mini-row">
+                    <div>
+                      <strong>Verrouiller les proportions</strong>
+                      <p>Garde le redimensionnement manuel dans les proportions.</p>
+                    </div>
+                    <span class="mini-toggle is-on"></span>
+                  </div>
+                  <div class="settings-mini-row">
+                    <div>
+                      <strong>Intervalle du diaporama</strong>
+                      <p>Fait défiler les images choisies.</p>
+                    </div>
+                    <span class="mini-pill">10 s</span>
+                  </div>
+                  <div class="settings-mini-row">
+                    <div>
+                      <strong>Opacité de la fenêtre</strong>
+                      <p>Voir l'espace de travail sous Float.</p>
+                    </div>
+                    <span class="mini-pill">80%</span>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="whats-new" id="whats-new">
+          <div class="section-intro">
+            <p class="section-label">Nouveautés de la 0.2</p>
+            <h2>Plus capable.<br />Toujours petit, sans l'ombre d'un doute.</h2>
+            <p>
+              Float s'occupe mieux de ce qui entoure l'image, sans devenir une
+              appli de plus à gérer.
+            </p>
+          </div>
+
+          <div class="feature-list">
+            <article>
+              <span class="feature-number" aria-hidden="true">01</span>
+              <div>
+                <h3>Les réglages restent hors de l'image</h3>
+                <p>
+                  L'opacité, le rythme du diaporama, le verrouillage des
+                  proportions et le clic à travers ont leur propre panneau.
+                </p>
+              </div>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">02</span>
+              <div>
+                <h3>Chaque fenêtre garde sa place</h3>
+                <p>
+                  Épinglez une maquette ici, un aide-mémoire là. Chaque
+                  visionneur garde son image et sa position dans la série.
+                </p>
+              </div>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">03</span>
+              <div>
+                <h3>Les diaporamas bouclent proprement</h3>
+                <p>
+                  Ouvrez une série d'images, réglez l'intervalle une fois, puis
+                  avancez à la main ou automatiquement.
+                </p>
+              </div>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">04</span>
+              <div>
+                <h3>Des états discrets et lisibles</h3>
+                <p>
+                  Quand il n'y a rien à afficher, que le fichier manque ou que le
+                  chargement échoue, Float l'explique sans encombrer la fenêtre.
+                </p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="story" id="details">
+          <div class="story-heading">
+            <p class="section-label">Pensé pour le travail de référence</p>
+            <h2>Fait pour l'instant entre regarder et faire.</h2>
+          </div>
+          <div class="story-copy">
+            <p>
+              Float est petit exprès&nbsp;: pas de tableau de bord, pas de
+              synchronisation, pas d'onglets. Juste un visionneur qui garde le
+              contexte visuel sous vos yeux pendant que vous dessinez, concevez,
+              codez, apprenez ou jouez.
+            </p>
+          </div>
+
+          <div class="gallery-grid">
+            <figure class="gallery-card gallery-card-main">
+              <img
+                src="../assets/figma_shortcuts_cheatsheet.png"
+                alt="Aide-mémoire des raccourcis Figma"
+              />
+              <figcaption>
+                <span>Design</span>
+                Gardez les raccourcis au-dessus de l'éditeur sans cacher le canevas.
+              </figcaption>
+            </figure>
+            <figure class="gallery-card gallery-card-secondary">
+              <img
+                src="../assets/lol_wave_management.png"
+                alt="Image annotée sur la gestion des vagues"
+              />
+              <figcaption>
+                <span>Apprendre</span>
+                Gardez une seconde référence à portée de main sans remplacer la première.
+              </figcaption>
+            </figure>
+            <figure class="gallery-card gallery-card-tertiary">
+              <img
+                src="../assets/combos_cheatsheet.png"
+                alt="Aide-mémoire des combos d'un jeu"
+              />
+              <figcaption>
+                <span>S'entraîner</span>
+                Parcourez une série de références avec un diaporama en boucle.
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="usages" id="usages">
+          <div class="usages-heading">
+            <p class="section-label">Usages</p>
+            <h2>Une image à garder sous les yeux, pour bien plus que du design.</h2>
+            <p>Float affiche ce que vous avez choisi, au-dessus de tout le reste. Voici ce que d'autres en font.</p>
+          </div>
+          <div class="usage-grid">
+            <article>
+              <span class="feature-number" aria-hidden="true">01</span>
+              <h3>Pauses actives au bureau</h3>
+              <p>Étirements, exercice pour les yeux, verre d'eau&nbsp;: un diaporama d'images vous rappelle de bouger sans quitter votre écran.</p>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">02</span>
+              <h3>Rééducation</h3>
+              <p>Le kiné vous donne vos mouvements en images, vous les gardez affichés pendant que vous les faites.</p>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">03</span>
+              <h3>Apprendre</h3>
+              <p>Vocabulaire, langue des signes&nbsp;: une image à la fois, la suivante quand vous êtes prêt.</p>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">04</span>
+              <h3>Routines en images</h3>
+              <p>Pour un enfant ou pour un cerveau TDAH&nbsp;: le matin, le coucher, les devoirs, étape par étape en images.</p>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">05</span>
+              <h3>Consignes et onboarding</h3>
+              <p>Une procédure illustrée reste au-dessus de l'outil que l'on apprend, sans changer de fenêtre.</p>
+            </article>
+            <article>
+              <span class="feature-number" aria-hidden="true">06</span>
+              <h3>Gammes et technique</h3>
+              <p>Doigtés, schémas, enchaînements&nbsp;: musiciens et sportifs gardent le geste à travailler sous les yeux.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="release-panel">
+          <div class="release-heading">
+            <p class="section-label">Prêt dès que la référence l'est</p>
+            <h2>Téléchargez. Épinglez. Retournez au travail.</h2>
+          </div>
+
+          <div
+            class="release-downloads"
+            role="group"
+            aria-label="Télécharger la version de Float"
+          >
+            <a
+              href="https://github.com/Zacaria/float/releases/latest/download/Float-macos-universal.dmg"
+            >
+              <span><small>macOS</small><strong>DMG universel</strong></span
+              ><span aria-hidden="true">↘</span>
+            </a>
+            <a
+              href="https://github.com/Zacaria/float/releases/latest/download/Float-windows-x64-setup.exe"
+            >
+              <span><small>Windows</small><strong>installateur x64</strong></span
+              ><span aria-hidden="true">↘</span>
+            </a>
+          </div>
+
+          <div class="release-meta">
+            <p>
+              Lancez Float, appuyez sur <kbd>⌘O</kbd> ou <kbd>Ctrl+O</kbd>, puis
+              choisissez une image ou une série d'images.
+            </p>
+            <nav aria-label="Détails de la version">
+              <a href="https://github.com/Zacaria/float/releases/latest"
+                >Notes de version</a
+              >
+              <a
+                href="https://github.com/Zacaria/float/releases/latest/download/Float-macos-universal.sha256"
+                >Somme de contrôle</a
+              >
+              <a href="https://github.com/Zacaria/float">Code source</a>
+              <a href="https://github.com/Zacaria/float#license"
+                >MIT / Apache-2.0</a
+              >
+            </nav>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <a class="brand-lockup footer-brand" href="#top">
+          <img class="brand-mark" src="../assets/float-icon.png" alt="" />
+          <span class="brand-copy"
+            ><strong>Float</strong
+            ><span>Gardez le contexte visuel sous les yeux.</span></span
+          >
+        </a>
+        <p>
+          Un petit utilitaire signé <a href="https://github.com/Zacaria">Zacaria</a>.
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -152,6 +152,37 @@ a {
   background: var(--surface-soft);
 }
 
+.lang-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.lang-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.lang-switch a:hover {
+  color: var(--text);
+}
+
+.lang-switch a[aria-current="page"] {
+  color: var(--text);
+  background: var(--surface-soft);
+}
+
 .header-cta {
   display: inline-flex;
   align-items: center;
@@ -174,6 +205,7 @@ a {
 }
 
 .site-nav a:focus-visible,
+.lang-switch a:focus-visible,
 .header-cta:focus-visible,
 .download-button:focus-visible,
 .hero-trust a:focus-visible,
@@ -192,6 +224,7 @@ main {
 .hero,
 .whats-new,
 .story,
+.usages,
 .release-panel {
   scroll-margin-top: 112px;
 }
@@ -670,8 +703,61 @@ main {
 
 .whats-new,
 .story,
+.usages,
 .release-panel {
   border-top: 1px solid var(--line);
+}
+
+.usages {
+  padding: 128px 0;
+}
+
+.usages-heading {
+  max-width: 760px;
+}
+
+.usages-heading h2 {
+  margin: 0;
+  font-size: clamp(38px, 4.4vw, 60px);
+  font-weight: 610;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.usages-heading > p:last-child {
+  max-width: 520px;
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 64px;
+}
+
+.usage-grid article {
+  padding: 26px 24px 28px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.usage-grid h3 {
+  margin: 18px 0 0;
+  font-size: 22px;
+  font-weight: 570;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.usage-grid p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
 }
 
 .whats-new {
@@ -1030,6 +1116,14 @@ footer p {
     height: 250px;
   }
 
+  .usages {
+    padding: 96px 0;
+  }
+
+  .usage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .release-panel {
     padding-top: 96px;
   }
@@ -1057,7 +1151,12 @@ footer p {
   }
 
   .header-actions {
-    gap: 0;
+    gap: 8px;
+  }
+
+  .lang-switch a {
+    min-height: 32px;
+    padding: 0 8px;
   }
 
   .header-cta {
@@ -1242,6 +1341,21 @@ footer p {
     bottom: 10px;
     left: 10px;
     padding: 13px 14px;
+  }
+
+  .usages {
+    padding: 82px 0;
+  }
+
+  .usage-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 44px;
+  }
+
+  .usage-grid article {
+    padding: 20px 18px 22px;
+    border-radius: 18px;
   }
 
   .release-panel {
