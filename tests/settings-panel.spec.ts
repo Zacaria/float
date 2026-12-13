@@ -85,3 +85,20 @@ test('opens settings and persists updated preferences with mocked tauri', async 
     ]),
   );
 });
+
+test('reminder settings show folder, persist interval and choose a folder', async ({page}) => {
+  await page.addInitScript(() => {
+    const calls: any[] = [];
+    const settings = {reminder_folder:'/exercises', reminder_file_count:13, reminder_next_file:'jifa_4.gif', reminder_interval_min:30, reminder_display_s:60};
+    (window as any).__TAURI__ = {core:{invoke:(cmd:string,args:any={}) => { calls.push({cmd,args}); return Promise.resolve(cmd === 'get_settings' || cmd === 'choose_reminder_folder' ? settings : {...settings, ...(args.update || {})}); }}, event:{listen:() => Promise.resolve(() => {})}};
+    (window as any).calls = calls;
+  });
+  await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
+  await page.locator('[data-tab-target="reminder"]').click();
+  await expect(page.locator('#settingsReminderFolder')).toHaveText('/exercises');
+  await expect(page.locator('#settingsReminderSummary')).toHaveText('13 files · next: jifa_4.gif');
+  await page.locator('#settingsReminderInterval').fill('1');
+  await page.locator('#settingsReminderInterval').dispatchEvent('change');
+  await page.locator('#settingsReminderChoose').click();
+  await expect.poll(() => page.evaluate(() => (window as any).calls)).toEqual(expect.arrayContaining([{cmd:'set_settings',args:{update:{reminder_interval_min:1}}},{cmd:'choose_reminder_folder',args:{}}]));
+});

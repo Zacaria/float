@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] // hide console window on Windows in release
 
+mod reminder;
+
 use base64::{engine::general_purpose, Engine};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -30,6 +32,7 @@ use windows_sys::Win32::{
 };
 
 const SETTINGS_WINDOW_LABEL: &str = "settings";
+const REMINDER_WINDOW_LABEL: &str = "reminder";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -47,6 +50,11 @@ struct PersistedState {
     slideshow_interval_ms: u64,
     opacity_percent: u8,
     blur_enabled: bool,
+    reminder_enabled: bool,
+    reminder_folder: Option<String>,
+    reminder_interval_min: u64,
+    reminder_display_s: u64,
+    reminder_next_index: usize,
     window_w: Option<f64>,
     window_h: Option<f64>,
     window_size_units: Option<WindowSizeUnits>,
@@ -61,6 +69,11 @@ impl Default for PersistedState {
             slideshow_interval_ms: 5000,
             opacity_percent: 100,
             blur_enabled: false,
+            reminder_enabled: false,
+            reminder_folder: None,
+            reminder_interval_min: 30,
+            reminder_display_s: 60,
+            reminder_next_index: 0,
             window_w: None,
             window_h: None,
             window_size_units: None,
@@ -84,6 +97,13 @@ struct SettingsPayload {
     opacity_percent: u8,
     blur_enabled: bool,
     blur_supported: bool,
+    reminder_enabled: bool,
+    reminder_folder: Option<String>,
+    reminder_interval_min: u64,
+    reminder_display_s: u64,
+    reminder_next_index: usize,
+    reminder_file_count: usize,
+    reminder_next_file: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -111,6 +131,9 @@ struct AppState {
     aspect_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
     click_through_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
     slideshow_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
+    reminder_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
+    reminder_task: Mutex<Option<async_runtime::JoinHandle<()>>>,
+    reminder_hide_task: Mutex<Option<async_runtime::JoinHandle<()>>>,
     pending_save: Mutex<HashMap<String, async_runtime::JoinHandle<()>>>,
     selections: Mutex<HashMap<String, SelectionState>>, // per-window selections
     last_focused_window: Mutex<Option<String>>,         // label of last focused viewer window
@@ -133,6 +156,10 @@ fn is_image_path(path: &str) -> bool {
             | Some("tif")
             | Some("tiff")
             | Some("heic")
+            | Some("mp4")
+            | Some("mov")
+            | Some("m4v")
+            | Some("webm")
     )
 }
 
@@ -145,6 +172,9 @@ impl Default for AppState {
             aspect_toggle: Mutex::new(None),
             click_through_toggle: Mutex::new(None),
             slideshow_toggle: Mutex::new(None),
+            reminder_toggle: Mutex::new(None),
+            reminder_task: Mutex::new(None),
+            reminder_hide_task: Mutex::new(None),
             pending_save: Mutex::new(HashMap::new()),
             selections: Mutex::new(HashMap::new()),
             last_focused_window: Mutex::new(None),
@@ -243,7 +273,21 @@ fn blur_supported() -> bool {
     cfg!(target_os = "windows")
 }
 
+fn reminder_files(settings: &PersistedState) -> Vec<PathBuf> {
+    settings
+        .reminder_folder
+        .as_ref()
+        .map(|p| reminder::list_media(std::path::Path::new(p)))
+        .unwrap_or_default()
+}
+
 fn settings_payload(settings: &PersistedState) -> SettingsPayload {
+    let files = reminder_files(settings);
+    let next = if files.is_empty() {
+        None
+    } else {
+        files.get(settings.reminder_next_index % files.len())
+    };
     SettingsPayload {
         aspect_lock: settings.aspect_lock,
         click_through: settings.click_through,
@@ -252,6 +296,15 @@ fn settings_payload(settings: &PersistedState) -> SettingsPayload {
         opacity_percent: settings.opacity_percent,
         blur_enabled: settings.blur_enabled,
         blur_supported: blur_supported(),
+        reminder_enabled: settings.reminder_enabled,
+        reminder_folder: settings.reminder_folder.clone(),
+        reminder_interval_min: settings.reminder_interval_min,
+        reminder_display_s: settings.reminder_display_s,
+        reminder_next_index: settings.reminder_next_index,
+        reminder_file_count: files.len(),
+        reminder_next_file: next
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().to_string()),
     }
 }
 
@@ -267,7 +320,7 @@ fn is_settings_window_label(label: &str) -> bool {
 }
 
 fn is_viewer_window_label(label: &str) -> bool {
-    !is_settings_window_label(label)
+    !is_settings_window_label(label) && label != REMINDER_WINDOW_LABEL
 }
 
 fn viewer_windows(app: &AppHandle) -> Vec<WebviewWindow> {
@@ -277,6 +330,7 @@ fn viewer_windows(app: &AppHandle) -> Vec<WebviewWindow> {
         .collect()
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn opacity_factor(settings: &PersistedState) -> f64 {
     (settings.opacity_percent.clamp(35, 100) as f64) / 100.0
 }
@@ -421,6 +475,7 @@ fn reset_cache(app: &AppHandle) -> Result<(), Error> {
             fs::remove_file(path)?;
         }
     }
+    restart_reminder(app);
     for (_, window) in app.webview_windows() {
         let _ = window.close();
     }
@@ -504,6 +559,9 @@ fn apply_active_file(
         return None;
     }
     let path = PathBuf::from(&path_str);
+    if let Err(err) = app.asset_protocol_scope().allow_file(&path) {
+        eprintln!("could not grant media access: {err}");
+    }
     if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
         let _ = window.set_title(&format!("Float — {}", name));
     }
@@ -644,6 +702,9 @@ fn wire_window_events(app_handle: &AppHandle, window: &WebviewWindow) {
     let app_for_event = app_handle.clone();
     window.on_window_event(move |e| match e {
         WindowEvent::Resized(size) => {
+            if !is_viewer_window_label(&label) {
+                return;
+            }
             if let Some(state) = app_for_event.try_state::<AppState>() {
                 let mut adjusting = state.adjusting_resize.lock();
                 if adjusting.contains(&label) {
@@ -765,6 +826,10 @@ fn load_image_data(path: String) -> Result<String, String> {
         Some("jpg") | Some("jpeg") => "image/jpeg",
         Some("gif") => "image/gif",
         Some("webp") => "image/webp",
+        Some("mp4") => "video/mp4",
+        Some("mov") => "video/quicktime",
+        Some("m4v") => "video/x-m4v",
+        Some("webm") => "video/webm",
         _ => "application/octet-stream",
     };
     let encoded = general_purpose::STANDARD.encode(bytes);
@@ -848,6 +913,11 @@ struct SettingsUpdate {
     slideshow_interval_ms: Option<u64>,
     opacity_percent: Option<u8>,
     blur_enabled: Option<bool>,
+    reminder_enabled: Option<bool>,
+    reminder_folder: Option<String>,
+    reminder_interval_min: Option<u64>,
+    reminder_display_s: Option<u64>,
+    reminder_next_index: Option<usize>,
 }
 
 #[tauri::command]
@@ -858,6 +928,31 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
     } else {
         load_state(&app)
     };
+    let reminder_changed = update.reminder_enabled.is_some()
+        || update.reminder_folder.is_some()
+        || update.reminder_interval_min.is_some()
+        || update.reminder_display_s.is_some()
+        || update.reminder_next_index.is_some();
+    if let Some(v) = update.reminder_enabled {
+        st.reminder_enabled = v;
+    }
+    if let Some(v) = update.reminder_next_index {
+        st.reminder_next_index = v;
+    }
+    if let Some(v) = update.reminder_folder {
+        if st.reminder_folder.as_ref() != Some(&v) {
+            st.reminder_folder = Some(v);
+            st.reminder_next_index = 0;
+        }
+    }
+    if let Some(v) = update.reminder_interval_min {
+        st.reminder_interval_min = reminder::clamp_interval_min(v);
+    }
+    if let Some(v) = update.reminder_display_s {
+        st.reminder_display_s = v;
+    }
+    st.reminder_display_s =
+        reminder::clamp_display_s(st.reminder_display_s, st.reminder_interval_min);
     if let Some(v) = update.aspect_lock {
         st.aspect_lock = v;
         if let Some(state) = app.try_state::<AppState>() {
@@ -899,6 +994,190 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
         *state.settings.lock() = st.clone();
     }
     emit_settings_changed(&app, &st);
+    if reminder_changed {
+        restart_reminder(&app);
+    }
+    Ok(settings_payload(&st))
+}
+
+fn hide_reminder(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(REMINDER_WINDOW_LABEL) {
+        let _ = window.emit("reminder-hidden", ());
+        let _ = window.hide();
+    }
+}
+
+#[tauri::command]
+fn dismiss_reminder(app: AppHandle) {
+    if let Some(handle) = app.state::<AppState>().reminder_hide_task.lock().take() {
+        handle.abort();
+    }
+    hide_reminder(&app);
+    #[cfg(target_os = "macos")]
+    if !app
+        .webview_windows()
+        .values()
+        .any(|w| w.is_visible().unwrap_or(false))
+    {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let _ = handle.hide();
+        });
+    }
+}
+
+fn restart_reminder(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if let Some(handle) = state.reminder_task.lock().take() {
+        handle.abort();
+    }
+    let st = state.settings.lock().clone();
+    if let Some(toggle) = state.reminder_toggle.lock().clone() {
+        let _ = toggle.set_checked(!st.reminder_enabled);
+    }
+    if !st.reminder_enabled {
+        if let Some(handle) = state.reminder_hide_task.lock().take() {
+            handle.abort();
+        }
+        hide_reminder(app);
+    } else if !reminder_files(&st).is_empty() {
+        let handle = app.clone();
+        let interval =
+            Duration::from_secs(reminder::clamp_interval_min(st.reminder_interval_min) * 60);
+        *state.reminder_task.lock() = Some(async_runtime::spawn(async move {
+            reminder::run_every(interval, || present_next_reminder(&handle)).await;
+        }));
+    }
+}
+
+fn present_next_reminder(app: &AppHandle) {
+    // Window creation and ordering must happen on the UI thread.
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || present_next_reminder_on_main(&handle));
+}
+
+fn present_next_reminder_on_main(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut st = state.settings.lock().clone();
+    let files = reminder_files(&st);
+    if files.is_empty() {
+        return;
+    }
+    let window = if let Some(window) = app.get_webview_window(REMINDER_WINDOW_LABEL) {
+        window
+    } else {
+        let builder = tauri::WebviewWindowBuilder::new(
+            app,
+            REMINDER_WINDOW_LABEL,
+            WebviewUrl::App("index.html".into()),
+        )
+        .title("Float Reminder")
+        .visible(false)
+        .focused(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(true)
+        .accept_first_mouse(true)
+        .inner_size(420.0, 420.0)
+        .center();
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        let builder = builder.transparent(true);
+        match builder.build() {
+            Ok(window) => {
+                wire_window_events(app, &window);
+                window
+            }
+            Err(err) => {
+                eprintln!("reminder window: {err}");
+                return;
+            }
+        }
+    };
+    if let Some(old) = state.reminder_hide_task.lock().take() {
+        old.abort();
+    }
+    let index = st.reminder_next_index % files.len();
+    let selection = SelectionState {
+        files: files
+            .iter()
+            .map(|p| p.to_string_lossy().to_string())
+            .collect(),
+        active: index,
+    };
+    state
+        .selections
+        .lock()
+        .insert(REMINDER_WINDOW_LABEL.to_string(), selection.clone());
+    if let Ok((w, h)) = image::image_dimensions(&files[index]) {
+        if w > 0 {
+            if let Some((width, _)) = logical_outer_size(&window) {
+                let _ =
+                    window.set_size(tauri::LogicalSize::new(width, width * h as f64 / w as f64));
+            }
+        }
+    }
+    apply_active_file(app, &window, &selection);
+    #[cfg(target_os = "macos")]
+    unsafe {
+        use objc2::MainThreadMarker;
+        use objc2_app_kit::{NSApplication, NSWindow};
+        if let Some(mtm) = MainThreadMarker::new() {
+            NSApplication::sharedApplication(mtm).unhideWithoutActivation();
+            if let Ok(ptr) = window.ns_window() {
+                (&*ptr.cast::<NSWindow>()).orderFrontRegardless();
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window.show();
+    }
+    st.reminder_next_index = reminder::next_index(index, files.len());
+    let _ = save_state(app, None, st.clone());
+    *state.settings.lock() = st.clone();
+    emit_settings_changed(app, &st);
+    let handle = app.clone();
+    let display = reminder::clamp_display_s(st.reminder_display_s, st.reminder_interval_min);
+    *state.reminder_hide_task.lock() = Some(async_runtime::spawn(async move {
+        sleep(Duration::from_secs(display)).await;
+        hide_reminder(&handle);
+    }));
+}
+
+#[tauri::command]
+fn current_active_file(app: AppHandle, window: WebviewWindow) -> Option<ActiveFilePayload> {
+    let state = app.state::<AppState>();
+    let selections = state.selections.lock();
+    let selection = selections.get(window.label())?;
+    Some(ActiveFilePayload {
+        path: selection.files.get(selection.active).cloned(),
+        index: Some(selection.active),
+        total: Some(selection.files.len()),
+    })
+}
+
+#[tauri::command]
+async fn choose_reminder_folder(app: AppHandle) -> Result<SettingsPayload, String> {
+    let picked = match std::env::var("FLOAT_TEST_REMINDER_FOLDER") {
+        Ok(path) => (!path.is_empty()).then_some(path),
+        Err(_) => app
+            .dialog()
+            .file()
+            .blocking_pick_folder()
+            .and_then(|p| p.into_path().ok())
+            .map(|p| p.to_string_lossy().to_string()),
+    };
+    let state = app.state::<AppState>();
+    let mut st = state.settings.lock().clone();
+    if let Some(path) = picked {
+        st.reminder_folder = Some(path);
+        st.reminder_next_index = 0;
+        save_state(&app, None, st.clone()).map_err(|e| e.to_string())?;
+        *state.settings.lock() = st.clone();
+        emit_settings_changed(&app, &st);
+        restart_reminder(&app);
+    }
     Ok(settings_payload(&st))
 }
 
@@ -1103,12 +1382,30 @@ fn main() {
                 .item(&aspect_toggle)
                 .item(&click_through_toggle)
                 .item(&slideshow_toggle);
+            let reminder_toggle =
+                CheckMenuItemBuilder::with_id("reminder_pause", "Pause Reminders")
+                    .checked(!initial_settings.reminder_enabled)
+                    .build(&app_handle)?;
+            let reminder_menu = SubmenuBuilder::new(&app_handle, "Reminder")
+                .item(
+                    &MenuItemBuilder::with_id("reminder_now", "Next Reminder Now")
+                        .accelerator(if cfg!(target_os = "macos") {
+                            "Cmd+Shift+R"
+                        } else {
+                            "Ctrl+Shift+R"
+                        })
+                        .build(&app_handle)?,
+                )
+                .item(&reminder_toggle)
+                .build()?;
             let app_menu = MenuBuilder::new(&app_handle)
                 .item(&file_menu)
                 .item(&view_menu.build()?)
+                .item(&reminder_menu)
                 .build()?;
             app.set_menu(app_menu)?;
             if let Some(state) = app_handle.try_state::<AppState>() {
+                *state.reminder_toggle.lock() = Some(reminder_toggle);
                 *state.aspect_toggle.lock() = Some(aspect_toggle.clone());
                 *state.click_through_toggle.lock() = Some(click_through_toggle.clone());
                 *state.slideshow_toggle.lock() = Some(slideshow_toggle.clone());
@@ -1126,10 +1423,35 @@ fn main() {
                 .expect("main window exists");
             apply_initial_window_state(&app_handle, &win);
             wire_window_events(&app_handle, &win);
+            if initial_settings.reminder_enabled && !reminder_files(&initial_settings).is_empty() {
+                let _ = win.hide();
+            }
+            restart_reminder(&app_handle);
 
             Ok(())
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
+            "reminder_now" => {
+                present_next_reminder(app);
+                restart_reminder(app);
+            }
+            "reminder_pause" => {
+                let enabled = !app.state::<AppState>().settings.lock().reminder_enabled;
+                let update = SettingsUpdate {
+                    reminder_enabled: Some(enabled),
+                    aspect_lock: None,
+                    click_through: None,
+                    slideshow_enabled: None,
+                    slideshow_interval_ms: None,
+                    opacity_percent: None,
+                    blur_enabled: None,
+                    reminder_folder: None,
+                    reminder_interval_min: None,
+                    reminder_display_s: None,
+                    reminder_next_index: None,
+                };
+                let _ = set_settings(app.clone(), update);
+            }
             "open" => {
                 let handle = app.clone();
                 let target_label =
@@ -1245,6 +1567,9 @@ fn main() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            choose_reminder_folder,
+            current_active_file,
+            dismiss_reminder,
             choose_file,
             current_window_label,
             mark_active_viewer,
@@ -1255,8 +1580,25 @@ fn main() {
             previous_file,
             next_file
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                } else {
+                    let _ = spawn_empty_window(app);
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
 
 #[cfg(test)]

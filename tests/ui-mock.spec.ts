@@ -396,3 +396,28 @@ test('active-file-changed renders a load-failed state when the image payload is 
   await expect(page.locator('#placeholderTitle')).toHaveText('Could not open image');
   await expect(page.locator('#placeholderAction')).toContainText('choose a different file');
 });
+
+test('reminder media renders video and dismisses on click', async ({ page }) => {
+  await page.addInitScript(() => {
+    const listeners: Record<string, (event: any) => void> = {};
+    const calls: string[] = [];
+    (window as any).__TAURI__ = { core: { invoke: (cmd: string) => { calls.push(cmd); return Promise.resolve(cmd === 'current_window_label' ? 'reminder' : null); }, convertFileSrc: () => 'data:video/mp4;base64,AAAA' }, event: { listen: (name: string, callback: any) => { listeners[name] = callback; return Promise.resolve(() => {}); } } };
+    (window as any).send = (name: string, payload: any) => listeners[name]?.({payload});
+    (window as any).calls = calls;
+  });
+  await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'index.html')}`);
+  await expect(page.locator('body')).toHaveClass(/reminder-mode/);
+  await expect(page.locator('.hud')).toBeHidden();
+  await expect(page.locator('[data-tauri-drag-region]')).toHaveCount(0);
+  await page.evaluate(() => (window as any).send('active-file-changed:reminder', {path:'/exercise.mp4', index:0, total:1}));
+  await expect(page.locator('#video')).toBeVisible();
+  await expect(page.locator('#video')).toHaveAttribute('src', /.+/);
+  await expect(page.locator('#image')).toBeHidden();
+  await page.evaluate(() => (window as any).send('reminder-hidden', null));
+  await expect(page.locator('#video')).not.toHaveAttribute('src');
+  await page.evaluate(() => (window as any).send('active-file-changed:reminder', {path:'/exercise.webm', index:0, total:1}));
+  await expect(page.locator('#video')).toBeVisible();
+  await expect(page.locator('#video')).toHaveAttribute('src', /.+/);
+  await page.locator('body').click({position: {x: 5, y: 5}});
+  await expect.poll(() => page.evaluate(() => (window as any).calls)).toContain('dismiss_reminder');
+});

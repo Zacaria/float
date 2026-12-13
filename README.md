@@ -14,6 +14,10 @@ Float started with a small annoyance: reference images kept disappearing behind 
 
 Relevant specs: `openspec/specs/always-on-top/`, `openspec/specs/file-selection/`, `openspec/specs/display-image/`, `openspec/specs/fit-window/`, `openspec/specs/aspect-lock/`, `openspec/specs/menu-and-shortcuts/`, `openspec/specs/window-size/`, and `openspec/changes/redesign-settings-surface/` for the pending Settings delta.
 
+## Reminder mode
+
+Open **Settings › Reminder**, choose a folder of images or videos, set the interval and display duration, then enable Reminder mode. Float shows files in natural name order and remembers the next file. Use **Reminder › Next Reminder Now** to show the next file immediately, or **Pause Reminders** to pause or resume the schedule. Click a reminder or press Escape to dismiss it.
+
 ## Platforms
 - macOS: supported (development and bundled app).
 - Windows: supported (development and NSIS installer).

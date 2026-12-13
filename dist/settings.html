@@ -275,6 +275,7 @@
       <div class="settings-tabs">
         <button class="settings-tab active" type="button" data-tab-target="behavior">Behavior</button>
         <button class="settings-tab" type="button" data-tab-target="appearance">Appearance</button>
+        <button class="settings-tab" type="button" data-tab-target="reminder">Reminder</button>
       </div>
 
       <div class="settings-body">
@@ -325,6 +326,14 @@
           </div>
         </section>
 
+        <section id="settingsReminder" class="settings-view" aria-hidden="true">
+          <div class="settings-pane">
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Reminder mode</p><p class="settings-help">Float shows the next file from this folder, in name order, then hides it again.</p></div><div class="settings-control"><label class="toggle"><input id="settingsReminderEnabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Folder</p><p class="settings-help" id="settingsReminderFolder">No folder selected</p><p class="settings-help" id="settingsReminderSummary"></p></div><div class="settings-control"><button class="settings-select" id="settingsReminderChoose" type="button">Choose folder…</button></div></div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Every</p><p class="settings-help">Time between reminders.</p></div><div class="settings-control"><input class="settings-select" id="settingsReminderInterval" type="number" min="1" max="240" aria-label="Every"> min</div></div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Show for</p><p class="settings-help">Each reminder hides after this time.</p></div><div class="settings-control"><input class="settings-select" id="settingsReminderDisplay" type="number" min="5" max="600" aria-label="Show for"> s</div></div>
+          </div>
+        </section>
         <section id="settingsAppearance" class="settings-view" aria-hidden="true">
           <div class="settings-pane">
 
@@ -372,6 +381,7 @@
       const settingsViews = {
         behavior: document.getElementById('settingsBehavior'),
         appearance: document.getElementById('settingsAppearance'),
+        reminder: document.getElementById('settingsReminder'),
       };
       const settingsAspectLockEl = document.getElementById('settingsAspectLock');
       const settingsClickThroughEl = document.getElementById('settingsClickThrough');
@@ -380,6 +390,12 @@
       const settingsBlurEl = document.getElementById('settingsBlur');
       const settingsBlurNoteEl = document.getElementById('settingsBlurNote');
       const settingsSlideshowIntervalEl = document.getElementById('settingsSlideshowInterval');
+
+      const reminderEnabled = document.getElementById('settingsReminderEnabled');
+      const reminderFolder = document.getElementById('settingsReminderFolder');
+      const reminderSummary = document.getElementById('settingsReminderSummary');
+      const reminderInterval = document.getElementById('settingsReminderInterval');
+      const reminderDisplay = document.getElementById('settingsReminderDisplay');
 
       const settingsState = {
         aspect_lock: false,
@@ -395,6 +411,13 @@
       };
 
       const syncControls = () => {
+        reminderEnabled.checked = Boolean(settingsState.reminder_enabled);
+        reminderEnabled.disabled = !settingsState.reminder_folder;
+        reminderFolder.textContent = settingsState.reminder_folder || 'No folder selected';
+        const count = settingsState.reminder_file_count || 0;
+        reminderSummary.textContent = `${count} ${count === 1 ? 'file' : 'files'}${settingsState.reminder_next_file ? ` · next: ${settingsState.reminder_next_file}` : ''}`;
+        reminderInterval.value = String(settingsState.reminder_interval_min ?? 30);
+        reminderDisplay.value = String(settingsState.reminder_display_s ?? 60);
         settingsAspectLockEl.checked = Boolean(settingsState.aspect_lock);
         settingsClickThroughEl.checked = Boolean(settingsState.click_through);
         settingsOpacityEl.value = String(settingsState.opacity_percent ?? 100);
@@ -452,6 +475,14 @@
           })
           .catch((err) => console.warn('Failed to register settings-changed listener', err));
       };
+
+      reminderEnabled.addEventListener('change', () => persistSettings({reminder_enabled: reminderEnabled.checked}));
+      reminderInterval.addEventListener('change', () => persistSettings({reminder_interval_min: Number(reminderInterval.value)}));
+      reminderDisplay.addEventListener('change', () => persistSettings({reminder_display_s: Number(reminderDisplay.value)}));
+      document.getElementById('settingsReminderChoose').addEventListener('click', async () => {
+        try { const state = await invoke('choose_reminder_folder'); if (state) applySettingsState(state); }
+        catch (err) { console.warn('Failed to choose folder', err); }
+      });
 
       settingsAspectLockEl.addEventListener('change', async () => {
         await persistSettings({ aspect_lock: settingsAspectLockEl.checked });

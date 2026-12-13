@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' tauri: asset: file: data: blob: filesystem:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; connect-src 'self' ipc:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' tauri: asset: file: data: blob: filesystem:; media-src 'self' tauri: asset: http://asset.localhost file: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; connect-src 'self' ipc:">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -77,7 +77,7 @@
         place-items: center;
       }
 
-      .image-container img {
+      .image-container img, .image-container video {
         max-width: 100%;
         max-height: 100%;
         object-fit: contain;
@@ -97,6 +97,10 @@
       .image-container:not(.placeholder) .placeholder-card {
         display: none;
       }
+
+      .image-container video:not([hidden]) { display: block; }
+      body.reminder-mode .hud, body.reminder-mode .controls, body.reminder-mode .placeholder-card, body.reminder-mode .settings-overlay { display: none !important; }
+      body.reminder-mode .viewer-frame { background: transparent; border: 0; box-shadow: none; }
 
       .placeholder-card {
         width: min(420px, calc(100% - 48px));
@@ -551,6 +555,7 @@
 
         <div id="imageContainer" class="image-container placeholder" data-tauri-drag-region>
           <img id="image" alt="Selected file preview" draggable="false" data-tauri-drag-region />
+          <video id="video" muted loop autoplay playsinline data-tauri-drag-region hidden></video>
           <div id="placeholder" class="placeholder-card" data-state="idle" data-tauri-drag-region>
             <span id="placeholderKicker" class="placeholder-kicker">Always on top</span>
             <h1 id="placeholderTitle" class="placeholder-title">No image loaded</h1>
@@ -692,6 +697,9 @@
       const viewerFrameEl = document.getElementById('viewerFrame');
       const imageContainer = document.getElementById('imageContainer');
       const imageEl = document.getElementById('image');
+      const videoEl = document.getElementById('video');
+      let mediaGeneration = 0;
+      const clearVideo = () => { videoEl.onloadeddata = null; videoEl.onerror = null; videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load(); videoEl.hidden = true; };
       const placeholderEl = document.getElementById('placeholder');
       const placeholderKickerEl = document.getElementById('placeholderKicker');
       const placeholderTitleEl = document.getElementById('placeholderTitle');
@@ -828,6 +836,9 @@
         fileLabel = 'No file selected',
         status = 'Ready',
       }) => {
+        mediaGeneration += 1;
+        clearVideo();
+        imageEl.hidden = false;
         imageContainer.classList.add('placeholder');
         placeholderEl.dataset.state = tone;
         placeholderKickerEl.textContent = kicker;
@@ -906,7 +917,7 @@
 
       const startSlideshowIfNeeded = () => {
         stopSlideshow();
-        if (!slideshowState.enabled || slideshowState.total <= 1) return;
+        if (currentWindowLabel === 'reminder' || !slideshowState.enabled || slideshowState.total <= 1) return;
         const interval = Number(slideshowState.intervalMs) || 5000;
         slideshowTimer = setInterval(() => {
           invoke('next_file');
@@ -948,6 +959,24 @@
         });
 
       const showImage = async (path) => {
+        const generation = ++mediaGeneration;
+        clearVideo();
+        imageEl.hidden = false;
+        if (path && /\.(mp4|mov|m4v|webm)$/i.test(path)) {
+          imageEl.hidden = true;
+          imageEl.removeAttribute('src');
+          videoEl.hidden = false;
+          imageContainer.classList.remove('placeholder');
+          const sources = buildSources(path);
+          let index = 0;
+          videoEl.onloadeddata = () => { videoEl.onloadeddata = null; videoEl.onerror = null; };
+          videoEl.onerror = () => {
+            if (generation !== mediaGeneration) return;
+            if (++index < sources.length) videoEl.src = sources[index];
+          };
+          videoEl.src = sources[0];
+          return;
+        }
         if (!path) {
           showPlaceholder();
           return;
@@ -956,12 +985,15 @@
         for (let i = 0; i < sources.length; i += 1) {
           // eslint-disable-next-line no-await-in-loop
           const ok = await trySource(sources[i]);
+          if (generation !== mediaGeneration) return;
           if (ok) return;
         }
         let fallbackError = '';
         try {
           const dataUrl = await invoke('load_image_data', { path });
+          if (generation !== mediaGeneration) return;
           const ok = await trySource(dataUrl);
+          if (generation !== mediaGeneration) return;
           if (ok) return;
         } catch (err) {
           fallbackError = String(err);
@@ -1053,6 +1085,12 @@
       const loadWindowLabel = async () => {
         try {
           currentWindowLabel = await invoke('current_window_label');
+          if (currentWindowLabel === 'reminder') {
+            document.body.classList.add('reminder-mode');
+            // A drag region would swallow the click that dismisses the reminder.
+            document.querySelectorAll('[data-tauri-drag-region]').forEach((el) => el.removeAttribute('data-tauri-drag-region'));
+            stopSlideshow();
+          }
           return currentWindowLabel;
         } catch (err) {
           console.warn('Failed to resolve window label', err);
@@ -1098,11 +1136,19 @@
             return;
           }
 
-          tauri.event
+          if (windowLabel === 'reminder') {
+            await tauri.event.listen('reminder-hidden', () => {
+              mediaGeneration += 1;
+              imageEl.removeAttribute('src');
+              clearVideo();
+            });
+          }
+          await tauri.event
             .listen(`active-file-changed:${windowLabel}`, async (event) => {
               renderState(event?.payload);
             })
             .catch((err) => console.warn('Failed to register active-file listener', err));
+          if (windowLabel === 'reminder') { const active = await invoke('current_active_file'); if (active?.path) renderState(active); }
 
           tauri.event
             .listen(`file-selected:${windowLabel}`, async (event) => {
@@ -1142,10 +1188,12 @@
         }
       };
 
-      bootstrap();
+      (async () => {
+        await bootstrap();
+        await registerListeners();
+        markActiveViewer();
+      })();
       attachChromeHandlers();
-      registerListeners();
-      markActiveViewer();
 
       window.addEventListener('mousedown', () => {
         markActiveViewer();
@@ -1209,7 +1257,9 @@
         }
       });
 
+      window.addEventListener('click', () => { if (currentWindowLabel === 'reminder') invoke('dismiss_reminder'); });
       window.addEventListener('keydown', (event) => {
+        if (currentWindowLabel === 'reminder' && event.key === 'Escape') { invoke('dismiss_reminder'); return; }
         if (event.key === 'Escape' && settingsOverlayEl.classList.contains('open')) {
           closeSettings();
         }

@@ -13,9 +13,8 @@
     "withGlobalTauri": true,
     "security": {
       "assetProtocol": {
-        "scope": [
-          "/**"
-        ]
+        "enable": true,
+        "scope": []
       }
     },
     "windows": [
