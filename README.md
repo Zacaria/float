@@ -16,7 +16,9 @@ Relevant specs: `openspec/specs/always-on-top/`, `openspec/specs/file-selection/
 
 ## Reminder mode
 
-Open **Settings › Reminder**, choose a folder of images or videos, set the interval and display duration, then enable Reminder mode. Float shows files in natural name order and remembers the next file. Use **Reminder › Next Reminder Now** to show the next file immediately, or **Pause Reminders** to pause or resume the schedule. Click a reminder or press Escape to dismiss it.
+Open **Settings › Reminder**, choose a folder of images or videos, set the interval and display duration, then enable Reminder mode. Float shows files in natural name order and remembers the next file. Use **Reminder › Next Reminder Now** to show the next file immediately, or **Pause Reminders** to pause or resume the schedule. Click a reminder or press Escape to dismiss it when **Wait until done** is off.
+
+Enable **Wait until done** to keep each reminder visible until you choose Done, Skip, or Hide. Hide (or Escape) brings the same file back next time; the Reminder menu shows today's done and skipped counts.
 
 ## Usage statistics
 

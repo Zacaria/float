@@ -26,6 +26,7 @@ pub fn build_ping(settings: &PersistedState, event: &str, version: &str) -> Opti
     let mut features = Vec::new();
     for (enabled, name) in [
         (settings.reminder_enabled, "reminder"),
+        (settings.reminder_require_done, "reminder_done"),
         (settings.slideshow_enabled, "slideshow"),
         (settings.click_through, "click_through"),
         (settings.aspect_lock, "aspect_lock"),

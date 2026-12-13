@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 use tauri::menu::{
-    CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder,
+    CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder,
 };
 use tauri::{
     async_runtime,
@@ -60,6 +60,10 @@ struct PersistedState {
     reminder_interval_min: u64,
     reminder_display_s: u64,
     reminder_next_index: usize,
+    reminder_require_done: bool,
+    reminder_day: Option<String>,
+    reminder_done_today: u32,
+    reminder_skipped_today: u32,
     window_w: Option<f64>,
     window_h: Option<f64>,
     window_size_units: Option<WindowSizeUnits>,
@@ -83,6 +87,10 @@ impl Default for PersistedState {
             reminder_interval_min: 30,
             reminder_display_s: 60,
             reminder_next_index: 0,
+            reminder_require_done: false,
+            reminder_day: None,
+            reminder_done_today: 0,
+            reminder_skipped_today: 0,
             window_w: None,
             window_h: None,
             window_size_units: None,
@@ -113,6 +121,9 @@ struct SettingsPayload {
     reminder_interval_min: u64,
     reminder_display_s: u64,
     reminder_next_index: usize,
+    reminder_require_done: bool,
+    reminder_done_today: u32,
+    reminder_skipped_today: u32,
     reminder_file_count: usize,
     reminder_next_file: Option<String>,
 }
@@ -143,6 +154,7 @@ struct AppState {
     click_through_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
     slideshow_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
     reminder_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
+    reminder_today: Mutex<Option<MenuItem<Wry>>>,
     reminder_task: Mutex<Option<async_runtime::JoinHandle<()>>>,
     reminder_hide_task: Mutex<Option<async_runtime::JoinHandle<()>>>,
     pending_save: Mutex<HashMap<String, async_runtime::JoinHandle<()>>>,
@@ -184,6 +196,7 @@ impl Default for AppState {
             click_through_toggle: Mutex::new(None),
             slideshow_toggle: Mutex::new(None),
             reminder_toggle: Mutex::new(None),
+            reminder_today: Mutex::new(None),
             reminder_task: Mutex::new(None),
             reminder_hide_task: Mutex::new(None),
             pending_save: Mutex::new(HashMap::new()),
@@ -314,10 +327,31 @@ fn settings_payload(settings: &PersistedState) -> SettingsPayload {
         reminder_interval_min: settings.reminder_interval_min,
         reminder_display_s: settings.reminder_display_s,
         reminder_next_index: settings.reminder_next_index,
+        reminder_require_done: settings.reminder_require_done,
+        reminder_done_today: settings.reminder_done_today,
+        reminder_skipped_today: settings.reminder_skipped_today,
         reminder_file_count: files.len(),
         reminder_next_file: next
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().to_string()),
+    }
+}
+
+fn roll_reminder_day(settings: &mut PersistedState) -> bool {
+    reminder::roll_day(
+        &mut settings.reminder_day,
+        &mut settings.reminder_done_today,
+        &mut settings.reminder_skipped_today,
+        &chrono::Local::now().format("%Y-%m-%d").to_string(),
+    )
+}
+
+fn refresh_reminder_today(app: &AppHandle, settings: &PersistedState) {
+    if let Some(item) = app.state::<AppState>().reminder_today.lock().clone() {
+        let _ = item.set_text(reminder::today_label(
+            settings.reminder_done_today,
+            settings.reminder_skipped_today,
+        ));
     }
 }
 
@@ -493,6 +527,9 @@ fn reset_cache(app: &AppHandle) -> Result<(), Error> {
         if let Some(toggle) = state.slideshow_toggle.lock().clone() {
             let _ = toggle.set_checked(false);
         }
+    }
+    if let Some(state) = app.try_state::<AppState>() {
+        refresh_reminder_today(app, &state.settings.lock().clone());
     }
     restart_reminder(app);
     for (_, window) in app.webview_windows() {
@@ -953,6 +990,7 @@ struct SettingsUpdate {
     reminder_interval_min: Option<u64>,
     reminder_display_s: Option<u64>,
     reminder_next_index: Option<usize>,
+    reminder_require_done: Option<bool>,
 }
 
 #[tauri::command]
@@ -970,7 +1008,11 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
         || update.reminder_folder.is_some()
         || update.reminder_interval_min.is_some()
         || update.reminder_display_s.is_some()
-        || update.reminder_next_index.is_some();
+        || update.reminder_next_index.is_some()
+        || update.reminder_require_done.is_some();
+    if let Some(v) = update.reminder_require_done {
+        st.reminder_require_done = v;
+    }
     if let Some(v) = update.reminder_enabled {
         st.reminder_enabled = v;
     }
@@ -1064,6 +1106,34 @@ fn dismiss_reminder(app: AppHandle) {
     }
 }
 
+#[tauri::command]
+fn reminder_action(app: AppHandle, action: String) -> Result<(), String> {
+    match action.as_str() {
+        "hide" => {}
+        "done" | "skip" => {
+            let state = app.state::<AppState>();
+            let mut settings = state.settings.lock();
+            let mut next = settings.clone();
+            roll_reminder_day(&mut next);
+            if action == "done" {
+                next.reminder_done_today = next.reminder_done_today.saturating_add(1);
+            } else {
+                next.reminder_skipped_today = next.reminder_skipped_today.saturating_add(1);
+            }
+            next.reminder_next_index =
+                reminder::next_index(next.reminder_next_index, reminder_files(&next).len());
+            save_state(&app, None, next.clone()).map_err(|e| e.to_string())?;
+            *settings = next.clone();
+            drop(settings);
+            emit_settings_changed(&app, &next);
+            refresh_reminder_today(&app, &next);
+        }
+        _ => return Err("unknown reminder action".into()),
+    }
+    dismiss_reminder(app);
+    Ok(())
+}
+
 fn restart_reminder(app: &AppHandle) {
     let state = app.state::<AppState>();
     if let Some(handle) = state.reminder_task.lock().take() {
@@ -1072,6 +1142,11 @@ fn restart_reminder(app: &AppHandle) {
     let st = state.settings.lock().clone();
     if let Some(toggle) = state.reminder_toggle.lock().clone() {
         let _ = toggle.set_checked(!st.reminder_enabled);
+    }
+    if st.reminder_require_done {
+        if let Some(handle) = state.reminder_hide_task.lock().take() {
+            handle.abort();
+        }
     }
     if !st.reminder_enabled {
         if let Some(handle) = state.reminder_hide_task.lock().take() {
@@ -1171,16 +1246,18 @@ fn present_next_reminder_on_main(app: &AppHandle) {
     {
         let _ = window.show();
     }
-    st.reminder_next_index = reminder::next_index(index, files.len());
-    let _ = save_state(app, None, st.clone());
-    *state.settings.lock() = st.clone();
-    emit_settings_changed(app, &st);
-    let handle = app.clone();
-    let display = reminder::clamp_display_s(st.reminder_display_s, st.reminder_interval_min);
-    *state.reminder_hide_task.lock() = Some(async_runtime::spawn(async move {
-        sleep(Duration::from_secs(display)).await;
-        hide_reminder(&handle);
-    }));
+    if !st.reminder_require_done {
+        st.reminder_next_index = reminder::next_index(index, files.len());
+        let _ = save_state(app, None, st.clone());
+        *state.settings.lock() = st.clone();
+        emit_settings_changed(app, &st);
+        let handle = app.clone();
+        let display = reminder::clamp_display_s(st.reminder_display_s, st.reminder_interval_min);
+        *state.reminder_hide_task.lock() = Some(async_runtime::spawn(async move {
+            sleep(Duration::from_secs(display)).await;
+            hide_reminder(&handle);
+        }));
+    }
 }
 
 #[tauri::command]
@@ -1366,7 +1443,8 @@ fn main() {
                 )
                 .build()?;
 
-            let initial_settings = load_state(&app_handle);
+            let mut initial_settings = load_state(&app_handle);
+            roll_reminder_day(&mut initial_settings);
             let aspect_toggle =
                 CheckMenuItemBuilder::with_id("aspect_lock_toggle", "Lock aspect ratio on resize")
                     .checked(initial_settings.aspect_lock)
@@ -1424,7 +1502,17 @@ fn main() {
                 CheckMenuItemBuilder::with_id("reminder_pause", "Pause Reminders")
                     .checked(!initial_settings.reminder_enabled)
                     .build(&app_handle)?;
+            let reminder_today = MenuItemBuilder::with_id(
+                "reminder_today",
+                reminder::today_label(
+                    initial_settings.reminder_done_today,
+                    initial_settings.reminder_skipped_today,
+                ),
+            )
+            .enabled(false)
+            .build(&app_handle)?;
             let reminder_menu = SubmenuBuilder::new(&app_handle, "Reminder")
+                .item(&reminder_today)
                 .item(
                     &MenuItemBuilder::with_id("reminder_now", "Next Reminder Now")
                         .accelerator(if cfg!(target_os = "macos") {
@@ -1444,13 +1532,14 @@ fn main() {
             app.set_menu(app_menu)?;
             if let Some(state) = app_handle.try_state::<AppState>() {
                 *state.reminder_toggle.lock() = Some(reminder_toggle);
+                *state.reminder_today.lock() = Some(reminder_today);
                 *state.aspect_toggle.lock() = Some(aspect_toggle.clone());
                 *state.click_through_toggle.lock() = Some(click_through_toggle.clone());
                 *state.slideshow_toggle.lock() = Some(slideshow_toggle.clone());
             }
 
             if let Some(state) = app_handle.try_state::<AppState>() {
-                let mut settings = load_state(&app_handle);
+                let mut settings = initial_settings.clone();
                 if settings.install_id.is_none() {
                     settings.install_id = Some(uuid::Uuid::new_v4().to_string());
                 }
@@ -1484,6 +1573,25 @@ fn main() {
                 let _ = app_handle.hide();
             }
             restart_reminder(&app_handle);
+            let day_app = app_handle.clone();
+            async_runtime::spawn(async move {
+                loop {
+                    sleep(Duration::from_secs(60)).await;
+                    let state = day_app.state::<AppState>();
+                    let mut settings = state.settings.lock();
+                    let mut next = settings.clone();
+                    if roll_reminder_day(&mut next) {
+                        if let Err(err) = save_state(&day_app, None, next.clone()) {
+                            eprintln!("reminder day save failed: {err}");
+                            continue;
+                        }
+                        *settings = next.clone();
+                        drop(settings);
+                        emit_settings_changed(&day_app, &next);
+                        refresh_reminder_today(&day_app, &next);
+                    }
+                }
+            });
             let usage_app = app_handle.clone();
             async_runtime::spawn(async move {
                 loop {
@@ -1637,6 +1745,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             choose_reminder_folder,
             current_active_file,
+            reminder_action,
             dismiss_reminder,
             choose_file,
             current_window_label,

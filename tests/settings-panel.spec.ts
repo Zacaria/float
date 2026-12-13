@@ -101,6 +101,21 @@ test('usage statistics can be disabled', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).calls)).toContainEqual({cmd:'set_settings', args:{update:{usage_stats_enabled:false}}});
 });
 
+test('wait until done toggle persists', async ({page}) => {
+  await page.addInitScript(() => {
+    const calls: any[] = [];
+    (window as any).calls = calls;
+    (window as any).__TAURI__ = {core:{invoke:(cmd:string,args:any={}) => {
+      calls.push({cmd,args});
+      return Promise.resolve(cmd === 'get_settings' ? {reminder_require_done:false} : args.update);
+    }},event:{listen:() => Promise.resolve(() => {})}};
+  });
+  await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
+  await page.locator('[data-tab-target="reminder"]').click();
+  await page.locator('#settingsReminderRequireDone').check({force:true});
+  await expect.poll(() => page.evaluate(() => (window as any).calls)).toContainEqual({cmd:'set_settings',args:{update:{reminder_require_done:true}}});
+});
+
 test('reminder settings show folder, persist interval and choose a folder', async ({page}) => {
   await page.addInitScript(() => {
     const calls: any[] = [];

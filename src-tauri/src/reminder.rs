@@ -83,6 +83,20 @@ pub fn next_index(current: usize, len: usize) -> usize {
         (current % len + 1) % len
     }
 }
+pub fn roll_day(day: &mut Option<String>, done: &mut u32, skipped: &mut u32, today: &str) -> bool {
+    if day.as_deref() == Some(today) {
+        return false;
+    }
+    *day = Some(today.to_owned());
+    *done = 0;
+    *skipped = 0;
+    true
+}
+
+pub fn today_label(done: u32, skipped: u32) -> String {
+    format!("Today: {done} done · {skipped} skipped")
+}
+
 pub async fn run_every<F: FnMut()>(interval: Duration, mut tick: F) {
     loop {
         tokio::time::sleep(interval).await;
@@ -100,6 +114,21 @@ mod tests {
             Arc,
         },
     };
+
+    #[test]
+    fn daily_counts_roll_over_and_format() {
+        let mut day = None;
+        let (mut done, mut skipped) = (0, 0);
+        assert!(roll_day(&mut day, &mut done, &mut skipped, "2026-12-13"));
+        done += 1;
+        skipped += 1;
+        done += 1;
+        assert_eq!(today_label(done, skipped), "Today: 2 done · 1 skipped");
+        assert!(!roll_day(&mut day, &mut done, &mut skipped, "2026-12-13"));
+        assert_eq!((done, skipped), (2, 1));
+        assert!(roll_day(&mut day, &mut done, &mut skipped, "2026-12-14"));
+        assert_eq!(today_label(done, skipped), "Today: 0 done · 0 skipped");
+    }
 
     #[test]
     fn clamps_reminder_timing() {

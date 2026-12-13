@@ -882,6 +882,7 @@ name = "float-tauri"
 version = "0.3.0"
 dependencies = [
  "base64 0.21.7",
+ "chrono",
  "directories",
  "image",
  "objc2 0.6.3",
