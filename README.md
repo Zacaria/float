@@ -18,6 +18,10 @@ Relevant specs: `openspec/specs/always-on-top/`, `openspec/specs/file-selection/
 
 Open **Settings › Reminder**, choose a folder of images or videos, set the interval and display duration, then enable Reminder mode. Float shows files in natural name order and remembers the next file. Use **Reminder › Next Reminder Now** to show the next file immediately, or **Pause Reminders** to pause or resume the schedule. Click a reminder or press Escape to dismiss it.
 
+## Usage statistics
+
+At launch and once a day, Float sends the project name, a random install ID, event type, app version, operating system, and the names of enabled features (reminder, slideshow, click-through, aspect lock, and blur). It never sends file names or paths. Turn off **Share anonymous usage statistics** in Settings to stop sending.
+
 ## Platforms
 - macOS: supported (development and bundled app).
 - Windows: supported (development and NSIS installer).

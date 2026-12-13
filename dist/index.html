@@ -154,6 +154,8 @@
         color: #ffb0aa;
       }
 
+      .usage-notice { opacity: 0.65; font-size: 11px; }
+
       .placeholder-action {
         margin: 14px 0 0;
         color: var(--accent-strong);
@@ -561,6 +563,7 @@
             <h1 id="placeholderTitle" class="placeholder-title">No image loaded</h1>
             <p id="placeholderText" class="placeholder-text">Open an image and keep it visible above the rest of your desktop.</p>
             <p id="placeholderAction" class="placeholder-action">Use ⌘+O to choose a file.</p>
+            <p id="usageNotice" class="placeholder-action usage-notice" hidden></p>
           </div>
         </div>
 
@@ -1124,7 +1127,14 @@
 
       const bootstrap = async () => {
         renderShortcuts();
-        await loadSettings();
+        const label = await loadWindowLabel();
+        const settings = await loadSettings();
+        if (label && label !== 'reminder' && settings?.usage_notice_pending) {
+          const notice = document.getElementById('usageNotice');
+          notice.textContent = `Float sends anonymous usage stats (version, OS, features on). Turn them off in Settings (${isMacPlatform() ? '⌘,' : 'Ctrl+,'}).`;
+          notice.hidden = false;
+          await invoke('ack_usage_notice');
+        }
         showPlaceholder();
       };
 

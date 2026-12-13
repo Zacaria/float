@@ -323,6 +323,7 @@
                 </select>
               </div>
             </div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Share anonymous usage statistics</p><p class="settings-help">At launch and once a day, Float sends its version, your OS, which features are on and a random install ID. Never file names or paths.</p></div><div class="settings-control"><label class="toggle"><input id="settingsUsageStats" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
           </div>
         </section>
 
@@ -383,6 +384,7 @@
         appearance: document.getElementById('settingsAppearance'),
         reminder: document.getElementById('settingsReminder'),
       };
+      const settingsUsageStatsEl = document.getElementById('settingsUsageStats');
       const settingsAspectLockEl = document.getElementById('settingsAspectLock');
       const settingsClickThroughEl = document.getElementById('settingsClickThrough');
       const settingsOpacityEl = document.getElementById('settingsOpacity');
@@ -411,6 +413,7 @@
       };
 
       const syncControls = () => {
+        settingsUsageStatsEl.checked = settingsState.usage_stats_enabled !== false;
         reminderEnabled.checked = Boolean(settingsState.reminder_enabled);
         reminderEnabled.disabled = !settingsState.reminder_folder;
         reminderFolder.textContent = settingsState.reminder_folder || 'No folder selected';
@@ -476,6 +479,7 @@
           .catch((err) => console.warn('Failed to register settings-changed listener', err));
       };
 
+      settingsUsageStatsEl.addEventListener('change', () => persistSettings({usage_stats_enabled: settingsUsageStatsEl.checked}));
       reminderEnabled.addEventListener('change', () => persistSettings({reminder_enabled: reminderEnabled.checked}));
       reminderInterval.addEventListener('change', () => persistSettings({reminder_interval_min: Number(reminderInterval.value)}));
       reminderDisplay.addEventListener('change', () => persistSettings({reminder_display_s: Number(reminderDisplay.value)}));

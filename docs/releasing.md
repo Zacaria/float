@@ -28,6 +28,7 @@ The marketing/download site lives under `site/` and deploys with `.github/workfl
 
 When updating the landing page, keep the public feature story aligned with the shipped app:
 
+- reminder mode cycles through GIFs and videos from a chosen folder
 - dedicated settings window for durable controls
 - configurable and looping slideshow playback for multi-image selections
 - real native opacity rather than CSS-only dimming

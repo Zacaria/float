@@ -343,6 +343,13 @@ main {
   font-size: 18px;
 }
 
+.hero-usage-notice {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 18px auto 0;
+  max-width: 46rem;
+}
+
 .hero-trust {
   display: flex;
   flex-wrap: wrap;

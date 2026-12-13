@@ -86,6 +86,21 @@ test('opens settings and persists updated preferences with mocked tauri', async 
   );
 });
 
+test('usage statistics can be disabled', async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: any[] = [];
+    (window as any).calls = calls;
+    (window as any).__TAURI__ = { core: { invoke: (cmd: string, args: any = {}) => {
+      calls.push({cmd, args});
+      return Promise.resolve(cmd === 'get_settings' ? {usage_stats_enabled: true} : {usage_stats_enabled: false});
+    } }, event: {listen: () => Promise.resolve(() => {})} };
+  });
+  await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
+  await expect(page.locator('#settingsUsageStats')).toBeChecked();
+  await page.locator('#settingsUsageStats').uncheck({force: true});
+  await expect.poll(() => page.evaluate(() => (window as any).calls)).toContainEqual({cmd:'set_settings', args:{update:{usage_stats_enabled:false}}});
+});
+
 test('reminder settings show folder, persist interval and choose a folder', async ({page}) => {
   await page.addInitScript(() => {
     const calls: any[] = [];

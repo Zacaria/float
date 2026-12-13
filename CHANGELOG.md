@@ -4,6 +4,12 @@ All notable changes to this project will be documented here. Release automation 
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-13
+
+- Reminder mode shows the next GIF or video from a chosen folder every X minutes above other windows, then hides it.
+- Video playback supports mp4, mov, m4v, and webm.
+- Anonymous usage stats with a Settings opt-out; no file names or paths are sent.
+
 ## 0.2.3 - 2026-09-14
 
 - Ship the approved layered-panes artwork across macOS/Windows apps, disk image, installer, and uninstaller.

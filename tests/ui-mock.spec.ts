@@ -1,6 +1,28 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
 
+for (const pending of [true, false]) {
+  test(`usage notice pending=${pending}`, async ({page}) => {
+    await page.addInitScript((pending) => {
+      const calls: string[] = [];
+      (window as any).calls = calls;
+      (window as any).__TAURI__ = {core: {invoke: (cmd: string) => {
+        calls.push(cmd);
+        return Promise.resolve(cmd === 'current_window_label' ? 'main' : cmd === 'get_settings' ? {usage_notice_pending: pending} : null);
+      }}, event: {listen: () => Promise.resolve(() => {})}};
+    }, pending);
+    await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'index.html')}`);
+    if (pending) {
+      await expect(page.locator('#usageNotice')).toBeVisible();
+      await expect.poll(() => page.evaluate(() => (window as any).calls.filter((c: string) => c === 'ack_usage_notice').length)).toBe(1);
+    } else {
+      await expect(page.locator('#usageNotice')).toBeHidden();
+      await expect.poll(() => page.evaluate(() => (window as any).calls)).toContain('get_settings');
+      expect(await page.evaluate(() => (window as any).calls)).not.toContain('ack_usage_notice');
+    }
+  });
+}
+
 test('bootstrap shows the default placeholder with mocked tauri settings', async ({ page }) => {
   const distPath = path.resolve(__dirname, '..', 'dist', 'index.html');
 

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] // hide console window on Windows in release
 
 mod reminder;
+mod usage;
 
 use base64::{engine::general_purpose, Engine};
 use parking_lot::Mutex;
@@ -44,6 +45,10 @@ enum WindowSizeUnits {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 struct PersistedState {
+    usage_stats_enabled: bool,
+    install_id: Option<String>,
+    usage_last_ping_ms: Option<u64>,
+    usage_notice_seen: bool,
     aspect_lock: bool,
     click_through: bool,
     slideshow_enabled: bool,
@@ -63,6 +68,10 @@ struct PersistedState {
 impl Default for PersistedState {
     fn default() -> Self {
         Self {
+            usage_stats_enabled: true,
+            install_id: None,
+            usage_last_ping_ms: None,
+            usage_notice_seen: false,
             aspect_lock: false,
             click_through: false,
             slideshow_enabled: false,
@@ -90,6 +99,8 @@ struct ActiveFilePayload {
 
 #[derive(Clone, Debug, Serialize)]
 struct SettingsPayload {
+    usage_stats_enabled: bool,
+    usage_notice_pending: bool,
     aspect_lock: bool,
     click_through: bool,
     slideshow_enabled: bool,
@@ -289,6 +300,8 @@ fn settings_payload(settings: &PersistedState) -> SettingsPayload {
         files.get(settings.reminder_next_index % files.len())
     };
     SettingsPayload {
+        usage_stats_enabled: settings.usage_stats_enabled,
+        usage_notice_pending: !settings.usage_notice_seen && settings.usage_stats_enabled,
         aspect_lock: settings.aspect_lock,
         click_through: settings.click_through,
         slideshow_enabled: settings.slideshow_enabled,
@@ -454,7 +467,18 @@ fn reset_cache(app: &AppHandle) -> Result<(), Error> {
         for (_label, handle) in state.pending_save.lock().drain() {
             handle.abort();
         }
-        *state.settings.lock() = PersistedState::default();
+        {
+            let mut settings = state.settings.lock();
+            let reset = PersistedState {
+                usage_stats_enabled: settings.usage_stats_enabled,
+                install_id: settings.install_id.clone(),
+                usage_last_ping_ms: settings.usage_last_ping_ms,
+                usage_notice_seen: settings.usage_notice_seen,
+                ..Default::default()
+            };
+            save_state(app, None, reset.clone())?;
+            *settings = reset;
+        }
         state.aspect_ratio.lock().clear();
         state.adjusting_resize.lock().clear();
         state.selections.lock().clear();
@@ -468,11 +492,6 @@ fn reset_cache(app: &AppHandle) -> Result<(), Error> {
         }
         if let Some(toggle) = state.slideshow_toggle.lock().clone() {
             let _ = toggle.set_checked(false);
-        }
-    }
-    if let Ok(path) = config_path(app) {
-        if path.exists() {
-            fs::remove_file(path)?;
         }
     }
     restart_reminder(app);
@@ -905,8 +924,24 @@ fn get_settings(app: AppHandle) -> SettingsPayload {
     }
 }
 
-#[derive(Deserialize)]
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+#[tauri::command]
+fn ack_usage_notice(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let mut settings = state.settings.lock();
+    settings.usage_notice_seen = true;
+    save_state(&app, None, settings.clone()).map_err(|e| e.to_string())
+}
+
+#[derive(Default, Deserialize)]
 struct SettingsUpdate {
+    usage_stats_enabled: Option<bool>,
     aspect_lock: Option<bool>,
     click_through: Option<bool>,
     slideshow_enabled: Option<bool>,
@@ -928,6 +963,9 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
     } else {
         load_state(&app)
     };
+    if let Some(enabled) = update.usage_stats_enabled {
+        st.usage_stats_enabled = enabled;
+    }
     let reminder_changed = update.reminder_enabled.is_some()
         || update.reminder_folder.is_some()
         || update.reminder_interval_min.is_some()
@@ -1412,7 +1450,23 @@ fn main() {
             }
 
             if let Some(state) = app_handle.try_state::<AppState>() {
-                *state.settings.lock() = load_state(&app_handle);
+                let mut settings = load_state(&app_handle);
+                if settings.install_id.is_none() {
+                    settings.install_id = Some(uuid::Uuid::new_v4().to_string());
+                }
+                let ping = usage::build_ping(
+                    &settings,
+                    "launch",
+                    &app_handle.package_info().version.to_string(),
+                );
+                if ping.is_some() {
+                    settings.usage_last_ping_ms = Some(now_ms());
+                }
+                save_state(&app_handle, None, settings.clone())?;
+                *state.settings.lock() = settings;
+                if let Some(ping) = ping {
+                    usage::send(usage::endpoint(), ping);
+                }
                 state
                     .window_counter
                     .store(1, std::sync::atomic::Ordering::SeqCst);
@@ -1430,6 +1484,26 @@ fn main() {
                 let _ = app_handle.hide();
             }
             restart_reminder(&app_handle);
+            let usage_app = app_handle.clone();
+            async_runtime::spawn(async move {
+                loop {
+                    sleep(Duration::from_secs(3600)).await;
+                    let state = usage_app.state::<AppState>();
+                    let mut settings = state.settings.lock();
+                    let now = now_ms();
+                    if usage::daily_due(settings.usage_last_ping_ms, now) {
+                        if let Some(ping) = usage::build_ping(
+                            &settings,
+                            "daily",
+                            &usage_app.package_info().version.to_string(),
+                        ) {
+                            settings.usage_last_ping_ms = Some(now);
+                            let _ = save_state(&usage_app, None, settings.clone());
+                            usage::send(usage::endpoint(), ping);
+                        }
+                    }
+                }
+            });
 
             Ok(())
         })
@@ -1442,16 +1516,7 @@ fn main() {
                 let enabled = !app.state::<AppState>().settings.lock().reminder_enabled;
                 let update = SettingsUpdate {
                     reminder_enabled: Some(enabled),
-                    aspect_lock: None,
-                    click_through: None,
-                    slideshow_enabled: None,
-                    slideshow_interval_ms: None,
-                    opacity_percent: None,
-                    blur_enabled: None,
-                    reminder_folder: None,
-                    reminder_interval_min: None,
-                    reminder_display_s: None,
-                    reminder_next_index: None,
+                    ..Default::default()
                 };
                 let _ = set_settings(app.clone(), update);
             }
@@ -1578,6 +1643,7 @@ fn main() {
             mark_active_viewer,
             fit_now,
             get_settings,
+            ack_usage_notice,
             set_settings,
             load_image_data,
             previous_file,
