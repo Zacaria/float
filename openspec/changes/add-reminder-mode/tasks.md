@@ -10,4 +10,4 @@
 
 ## 3. Validation
 - [x] 3.1 `cargo test`, `cargo clippy --all-targets -- -D warnings`, `npm run test:ui`.
-- [ ] 3.2 Mac build with the 13 real GIFs, interval 1 min, one full observed cycle.
+- [x] 3.2 Mac build with the 13 real GIFs, interval 1 min, one full observed cycle.
