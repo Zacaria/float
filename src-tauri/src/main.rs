@@ -377,6 +377,41 @@ fn viewer_windows(app: &AppHandle) -> Vec<WebviewWindow> {
         .collect()
 }
 
+fn reminders_running(settings: &PersistedState) -> bool {
+    settings.reminder_enabled && !reminder_files(settings).is_empty()
+}
+
+fn hide_viewer_windows(app: &AppHandle) {
+    for window in viewer_windows(app) {
+        let _ = window.hide();
+    }
+}
+
+fn show_window(window: &WebviewWindow) {
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+}
+
+/// Bring the viewers back: the hidden ones, or a fresh window if none is left.
+fn show_viewer_windows(app: &AppHandle) {
+    let windows = viewer_windows(app);
+    if windows.is_empty() {
+        let _ = spawn_empty_window(app);
+    }
+    for window in windows {
+        show_window(&window);
+    }
+}
+
+fn apply_viewer_change(app: &AppHandle, was_running: bool, now_running: bool) {
+    match reminder::viewer_change(was_running, now_running) {
+        Some(reminder::ViewerChange::Hide) => hide_viewer_windows(app),
+        Some(reminder::ViewerChange::Show) => show_viewer_windows(app),
+        None => {}
+    }
+}
+
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn opacity_factor(settings: &PersistedState) -> f64 {
     (settings.opacity_percent.clamp(35, 100) as f64) / 100.0
@@ -1001,6 +1036,7 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
     } else {
         load_state(&app)
     };
+    let was_running = reminders_running(&st);
     if let Some(enabled) = update.usage_stats_enabled {
         st.usage_stats_enabled = enabled;
     }
@@ -1075,6 +1111,7 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
     }
     emit_settings_changed(&app, &st);
     if reminder_changed {
+        apply_viewer_change(&app, was_running, reminders_running(&st));
         restart_reminder(&app);
     }
     Ok(settings_payload(&st))
@@ -1285,12 +1322,14 @@ async fn choose_reminder_folder(app: AppHandle) -> Result<SettingsPayload, Strin
     };
     let state = app.state::<AppState>();
     let mut st = state.settings.lock().clone();
+    let was_running = reminders_running(&st);
     if let Some(path) = picked {
         st.reminder_folder = Some(path);
         st.reminder_next_index = 0;
         save_state(&app, None, st.clone()).map_err(|e| e.to_string())?;
         *state.settings.lock() = st.clone();
         emit_settings_changed(&app, &st);
+        apply_viewer_change(&app, was_running, reminders_running(&st));
         restart_reminder(&app);
     }
     Ok(settings_payload(&st))
@@ -1340,6 +1379,7 @@ fn pick_and_apply_selection(app: AppHandle, target_label: Option<String>) -> Opt
             if let Some(win) = viewer_window_for_label(&app, target_label.as_deref())
                 .or_else(|| focused_viewer_window(&app))
             {
+                show_window(&win);
                 return apply_selection(&app, &win, vec![test_path]);
             }
         } else {
@@ -1356,6 +1396,9 @@ fn pick_and_apply_selection(app: AppHandle, target_label: Option<String>) -> Opt
     }
 
     if let Some(win) = focus.or_else(|| app.get_webview_window("main")) {
+        // Opening a file is an explicit choice: show the viewer even while
+        // reminder mode keeps it hidden. Reminders keep running.
+        show_window(&win);
         apply_selection(&app, &win, files)
     } else {
         None
@@ -1566,8 +1609,8 @@ fn main() {
                 .expect("main window exists");
             apply_initial_window_state(&app_handle, &win);
             wire_window_events(&app_handle, &win);
-            if initial_settings.reminder_enabled && !reminder_files(&initial_settings).is_empty() {
-                let _ = win.hide();
+            if reminders_running(&initial_settings) {
+                hide_viewer_windows(&app_handle);
                 // Launch activates the app; hand focus back to the previous app.
                 #[cfg(target_os = "macos")]
                 let _ = app_handle.hide();
@@ -1762,16 +1805,18 @@ fn main() {
         .expect("error while building tauri application")
         .run(|app, event| {
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen {
-                has_visible_windows: false,
-                ..
-            } = event
-            {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                } else {
-                    let _ = spawn_empty_window(app);
+            // Clicking the Dock icon brings a viewer back, even while a
+            // reminder is on screen: the reminder window does not count.
+            if let tauri::RunEvent::Reopen { .. } = event {
+                if !viewer_windows(app)
+                    .iter()
+                    .any(|w| w.is_visible().unwrap_or(false))
+                {
+                    if let Some(window) = app.get_webview_window("main") {
+                        show_window(&window);
+                    } else {
+                        let _ = spawn_empty_window(app);
+                    }
                 }
             }
             #[cfg(not(target_os = "macos"))]

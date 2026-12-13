@@ -329,11 +329,11 @@
 
         <section id="settingsReminder" class="settings-view" aria-hidden="true">
           <div class="settings-pane">
-            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Reminder mode</p><p class="settings-help">Float shows the next file from this folder, in name order, then hides it again.</p></div><div class="settings-control"><label class="toggle"><input id="settingsReminderEnabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Reminder mode</p><p class="settings-help">While it is on, Float hides its viewer windows and shows only the next file from this folder, in name order. File › Open brings a viewer back.</p></div><div class="settings-control"><label class="toggle"><input id="settingsReminderEnabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
             <div class="settings-row"><div class="settings-meta"><p class="settings-label">Wait until done</p><p class="settings-help">The reminder stays until you choose Done, Skip or Hide. Hide brings the same file back next time.</p></div><div class="settings-control"><label class="toggle"><input id="settingsReminderRequireDone" type="checkbox" aria-label="Wait until done"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
             <div class="settings-row"><div class="settings-meta"><p class="settings-label">Folder</p><p class="settings-help" id="settingsReminderFolder">No folder selected</p><p class="settings-help" id="settingsReminderSummary"></p></div><div class="settings-control"><button class="settings-select" id="settingsReminderChoose" type="button">Choose folder…</button></div></div>
             <div class="settings-row"><div class="settings-meta"><p class="settings-label">Every</p><p class="settings-help">Time between reminders.</p></div><div class="settings-control"><input class="settings-select" id="settingsReminderInterval" type="number" min="1" max="240" aria-label="Every"> min</div></div>
-            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Show for</p><p class="settings-help">Each reminder hides after this time.</p></div><div class="settings-control"><input class="settings-select" id="settingsReminderDisplay" type="number" min="5" max="600" aria-label="Show for"> s</div></div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Show for</p><p class="settings-help" id="settingsReminderDisplayHelp">Each reminder hides after this time.</p></div><div class="settings-control"><input class="settings-select" id="settingsReminderDisplay" type="number" min="5" max="600" aria-label="Show for"> s</div></div>
           </div>
         </section>
         <section id="settingsAppearance" class="settings-view" aria-hidden="true">
@@ -424,6 +424,10 @@
         reminderSummary.textContent = `${count} ${count === 1 ? 'file' : 'files'}${settingsState.reminder_next_file ? ` · next: ${settingsState.reminder_next_file}` : ''}`;
         reminderInterval.value = String(settingsState.reminder_interval_min ?? 30);
         reminderDisplay.value = String(settingsState.reminder_display_s ?? 60);
+        reminderDisplay.disabled = Boolean(settingsState.reminder_require_done);
+        document.getElementById('settingsReminderDisplayHelp').textContent = settingsState.reminder_require_done
+          ? 'Not used: with Wait until done, a reminder stays until you answer it.'
+          : 'Each reminder hides after this time.';
         settingsAspectLockEl.checked = Boolean(settingsState.aspect_lock);
         settingsClickThroughEl.checked = Boolean(settingsState.click_through);
         settingsOpacityEl.value = String(settingsState.opacity_percent ?? 100);

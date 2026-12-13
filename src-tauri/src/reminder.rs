@@ -97,6 +97,24 @@ pub fn today_label(done: u32, skipped: u32) -> String {
     format!("Today: {done} done · {skipped} skipped")
 }
 
+/// What happens to the viewer windows when reminder mode starts or stops.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ViewerChange {
+    Hide,
+    Show,
+}
+
+/// Reminder mode is "running" when it is enabled and its folder has files.
+/// Starting it hides the viewers (only the reminder appears); stopping it
+/// brings them back. Other settings changes leave the viewers alone.
+pub fn viewer_change(was_running: bool, now_running: bool) -> Option<ViewerChange> {
+    match (was_running, now_running) {
+        (false, true) => Some(ViewerChange::Hide),
+        (true, false) => Some(ViewerChange::Show),
+        _ => None,
+    }
+}
+
 pub async fn run_every<F: FnMut()>(interval: Duration, mut tick: F) {
     loop {
         tokio::time::sleep(interval).await;
@@ -114,6 +132,14 @@ mod tests {
             Arc,
         },
     };
+
+    #[test]
+    fn starting_reminders_hides_viewers_and_stopping_shows_them() {
+        assert_eq!(viewer_change(false, true), Some(ViewerChange::Hide));
+        assert_eq!(viewer_change(true, false), Some(ViewerChange::Show));
+        assert_eq!(viewer_change(true, true), None);
+        assert_eq!(viewer_change(false, false), None);
+    }
 
     #[test]
     fn daily_counts_roll_over_and_format() {

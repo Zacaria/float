@@ -116,6 +116,16 @@ test('wait until done toggle persists', async ({page}) => {
   await expect.poll(() => page.evaluate(() => (window as any).calls)).toContainEqual({cmd:'set_settings',args:{update:{reminder_require_done:true}}});
 });
 
+test('show for is disabled while wait until done is on', async ({page}) => {
+  await page.addInitScript(() => {
+    (window as any).__TAURI__ = {core:{invoke:(cmd:string,args:any={}) => Promise.resolve(cmd === 'get_settings' ? {reminder_folder:'/exercises', reminder_require_done:true, reminder_display_s:60} : args.update)},event:{listen:() => Promise.resolve(() => {})}};
+  });
+  await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
+  await page.locator('[data-tab-target="reminder"]').click();
+  await expect(page.locator('#settingsReminderDisplay')).toBeDisabled();
+  await expect(page.locator('#settingsReminderDisplayHelp')).toHaveText('Not used: with Wait until done, a reminder stays until you answer it.');
+});
+
 test('reminder settings show folder, persist interval and choose a folder', async ({page}) => {
   await page.addInitScript(() => {
     const calls: any[] = [];
