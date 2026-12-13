@@ -1425,6 +1425,9 @@ fn main() {
             wire_window_events(&app_handle, &win);
             if initial_settings.reminder_enabled && !reminder_files(&initial_settings).is_empty() {
                 let _ = win.hide();
+                // Launch activates the app; hand focus back to the previous app.
+                #[cfg(target_os = "macos")]
+                let _ = app_handle.hide();
             }
             restart_reminder(&app_handle);
 
