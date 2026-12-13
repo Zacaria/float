@@ -5,7 +5,7 @@ Placement: new section on `site/index.html`, between « Built for reference work
 Section header
 - Label — FR: Usages · EN: Use cases
 - Title — FR: Une image à garder sous les yeux, pour bien plus que du design. · EN: One image in sight. Far more than design.
-- Intro — FR: Float affiche ce que vous avez choisi, au-dessus de tout le reste. Voici ce que d'autres en font. · EN: Float shows what you chose, above everything else. Here is what it can hold.
+- Intro — FR: Float affiche ce que vous avez choisi, au-dessus de tout le reste. Voici ce qu'elle peut garder sous vos yeux. · EN: Float shows what you chose, above everything else. Here is what it can hold.
 
 ## Cards
 
