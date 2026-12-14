@@ -419,6 +419,26 @@ test('active-file-changed renders a load-failed state when the image payload is 
   await expect(page.locator('#placeholderAction')).toContainText('choose a different file');
 });
 
+test('wait-until-done reminder actions do not dismiss on media click', async ({page}) => {
+  await page.addInitScript(() => {
+    const calls: any[] = [];
+    (window as any).calls = calls;
+    (window as any).__TAURI__ = {core:{invoke:(cmd:string,args:any={}) => {
+      calls.push({cmd,args});
+      return Promise.resolve(cmd === 'current_window_label' ? 'reminder' : cmd === 'get_settings' ? {reminder_require_done:true} : null);
+    }}, event:{listen:() => Promise.resolve(() => {})}};
+  });
+  await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'index.html')}`);
+  for (const id of ['reminderDone', 'reminderSkip', 'reminderHide']) await expect(page.locator(`#${id}`)).toBeVisible();
+  await page.locator('body').click({position:{x:5,y:5}});
+  expect(await page.evaluate(() => (window as any).calls)).not.toContainEqual(expect.objectContaining({cmd:'dismiss_reminder'}));
+  await page.locator('#reminderDone').click();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => (window as any).calls)).toEqual(expect.arrayContaining([
+    {cmd:'reminder_action',args:{action:'done'}}, {cmd:'reminder_action',args:{action:'hide'}}
+  ]));
+});
+
 test('reminder media renders video and dismisses on click', async ({ page }) => {
   await page.addInitScript(() => {
     const listeners: Record<string, (event: any) => void> = {};
@@ -430,6 +450,7 @@ test('reminder media renders video and dismisses on click', async ({ page }) => 
   await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'index.html')}`);
   await expect(page.locator('body')).toHaveClass(/reminder-mode/);
   await expect(page.locator('.hud')).toBeHidden();
+  for (const id of ['reminderDone', 'reminderSkip', 'reminderHide']) await expect(page.locator(`#${id}`)).toBeHidden();
   await expect(page.locator('[data-tauri-drag-region]')).toHaveCount(0);
   await page.evaluate(() => (window as any).send('active-file-changed:reminder', {path:'/exercise.mp4', index:0, total:1}));
   await expect(page.locator('#video')).toBeVisible();

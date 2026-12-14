@@ -83,6 +83,38 @@ pub fn next_index(current: usize, len: usize) -> usize {
         (current % len + 1) % len
     }
 }
+pub fn roll_day(day: &mut Option<String>, done: &mut u32, skipped: &mut u32, today: &str) -> bool {
+    if day.as_deref() == Some(today) {
+        return false;
+    }
+    *day = Some(today.to_owned());
+    *done = 0;
+    *skipped = 0;
+    true
+}
+
+pub fn today_label(done: u32, skipped: u32) -> String {
+    format!("Today: {done} done · {skipped} skipped")
+}
+
+/// What happens to the viewer windows when reminder mode starts or stops.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ViewerChange {
+    Hide,
+    Show,
+}
+
+/// Reminder mode is "running" when it is enabled and its folder has files.
+/// Starting it hides the viewers (only the reminder appears); stopping it
+/// brings them back. Other settings changes leave the viewers alone.
+pub fn viewer_change(was_running: bool, now_running: bool) -> Option<ViewerChange> {
+    match (was_running, now_running) {
+        (false, true) => Some(ViewerChange::Hide),
+        (true, false) => Some(ViewerChange::Show),
+        _ => None,
+    }
+}
+
 pub async fn run_every<F: FnMut()>(interval: Duration, mut tick: F) {
     loop {
         tokio::time::sleep(interval).await;
@@ -100,6 +132,29 @@ mod tests {
             Arc,
         },
     };
+
+    #[test]
+    fn starting_reminders_hides_viewers_and_stopping_shows_them() {
+        assert_eq!(viewer_change(false, true), Some(ViewerChange::Hide));
+        assert_eq!(viewer_change(true, false), Some(ViewerChange::Show));
+        assert_eq!(viewer_change(true, true), None);
+        assert_eq!(viewer_change(false, false), None);
+    }
+
+    #[test]
+    fn daily_counts_roll_over_and_format() {
+        let mut day = None;
+        let (mut done, mut skipped) = (0, 0);
+        assert!(roll_day(&mut day, &mut done, &mut skipped, "2026-12-13"));
+        done += 1;
+        skipped += 1;
+        done += 1;
+        assert_eq!(today_label(done, skipped), "Today: 2 done · 1 skipped");
+        assert!(!roll_day(&mut day, &mut done, &mut skipped, "2026-12-13"));
+        assert_eq!((done, skipped), (2, 1));
+        assert!(roll_day(&mut day, &mut done, &mut skipped, "2026-12-14"));
+        assert_eq!(today_label(done, skipped), "Today: 0 done · 0 skipped");
+    }
 
     #[test]
     fn clamps_reminder_timing() {

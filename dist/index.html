@@ -101,6 +101,9 @@
       .image-container video:not([hidden]) { display: block; }
       body.reminder-mode .hud, body.reminder-mode .controls, body.reminder-mode .placeholder-card, body.reminder-mode .settings-overlay { display: none !important; }
       body.reminder-mode .viewer-frame { background: transparent; border: 0; box-shadow: none; }
+      .reminder-actions { display: none; position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); gap: 8px; padding: 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.8); }
+      body.reminder-mode.require-done .reminder-actions { display: flex; }
+      .reminder-actions button { color: white; font-size: 13px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); border-radius: 999px; padding: 8px 12px; cursor: pointer; }
 
       .placeholder-card {
         width: min(420px, calc(100% - 48px));
@@ -567,6 +570,11 @@
           </div>
         </div>
 
+        <div class="reminder-actions no-drag">
+          <button id="reminderDone" class="no-drag" type="button">Done</button>
+          <button id="reminderSkip" class="no-drag" type="button">Skip</button>
+          <button id="reminderHide" class="no-drag" type="button">Hide</button>
+        </div>
         <div id="controls" class="controls no-drag" hidden>
           <button id="prevBtn" class="btn no-drag" type="button">Previous</button>
           <button id="nextBtn" class="btn no-drag" type="button">Next</button>
@@ -815,6 +823,7 @@
 
       const applySettingsState = (nextState = {}) => {
         Object.assign(settingsState, nextState);
+        document.body.classList.toggle('require-done', currentWindowLabel === 'reminder' && Boolean(settingsState.reminder_require_done));
         if (typeof nextState.blur_supported === 'boolean') {
           platformCapabilities.blur = nextState.blur_supported;
         }
@@ -1267,9 +1276,12 @@
         }
       });
 
-      window.addEventListener('click', () => { if (currentWindowLabel === 'reminder') invoke('dismiss_reminder'); });
+      for (const [id, action] of [['reminderDone', 'done'], ['reminderSkip', 'skip'], ['reminderHide', 'hide']]) {
+        document.getElementById(id).addEventListener('click', (event) => { event.stopPropagation(); invoke('reminder_action', {action}); });
+      }
+      window.addEventListener('click', () => { if (currentWindowLabel === 'reminder' && !settingsState.reminder_require_done) invoke('dismiss_reminder'); });
       window.addEventListener('keydown', (event) => {
-        if (currentWindowLabel === 'reminder' && event.key === 'Escape') { invoke('dismiss_reminder'); return; }
+        if (currentWindowLabel === 'reminder' && event.key === 'Escape') { if (settingsState.reminder_require_done) invoke('reminder_action', {action:'hide'}); else invoke('dismiss_reminder'); return; }
         if (event.key === 'Escape' && settingsOverlayEl.classList.contains('open')) {
           closeSettings();
         }
