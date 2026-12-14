@@ -6,4 +6,4 @@
 ## 2. Validation
 - [x] 2.1 `cargo test`, `cargo clippy --all-targets -- -D warnings`, `npm run test:ui`, `openspec validate update-reminder-hides-viewers --strict`.
 - [x] 2.2 Real app under Xvfb: a viewer with an image is open, Reminder mode is turned on in Settings, Next Reminder Now shows only the reminder window.
-- [ ] 2.3 Mac build and launcher delivered to the owner's try card.
+- [x] 2.3 Mac build and launcher delivered to the owner's try card.

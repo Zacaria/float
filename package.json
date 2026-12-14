@@ -10,5 +10,5 @@
     "test:branding": "node --test tests/branding.test.cjs",
     "test:release": "node scripts/test-release.cjs"
   },
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

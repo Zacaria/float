@@ -4,6 +4,11 @@ All notable changes to this project will be documented here. Release automation 
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-14
+
+- New "Wait until done" reminder option: the reminder stays until you choose Done, Skip or Hide, and shows today's count ("Today: N done · M skipped").
+- Turning Reminder mode on hides the main window so only the reminder stays on screen; turning it off brings the window back.
+
 ## 0.3.0 - 2026-12-13
 
 - Reminder mode shows the next GIF or video from a chosen folder every X minutes above other windows, then hides it.

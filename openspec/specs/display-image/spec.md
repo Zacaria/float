@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-image-display-on-selection. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Display selected image in main frame
 The application MUST render the selected image in the window content and keep it in view until a different selection replaces it.
 
@@ -22,3 +24,10 @@ The application MUST render the selected image in the window content and keep it
 - When the application is running
 - Then the main window shows a neutral placeholder state instead of a broken or stale image
 
+### Requirement: Play video files
+The application MUST play selected video files (`mp4`, `mov`, `m4v`, `webm`) in the viewer, muted and looping, scaled to fit like images. Animated GIFs keep animating as images.
+
+#### Scenario: Open a video
+- **GIVEN** the user selects an `.mp4` file
+- **WHEN** the selection completes
+- **THEN** the viewer plays it muted in a loop, fitted to the window
