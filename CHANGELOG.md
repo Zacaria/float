@@ -4,6 +4,8 @@ All notable changes to this project will be documented here. Release automation 
 
 ## Unreleased
 
+- Fix a crash on Retina Macs when "Lock aspect ratio on resize" is on and another app or a script resizes the window: the ratio correction no longer grows the window until macOS aborts.
+
 ## 0.4.0 - 2026-12-14
 
 - New "Wait until done" reminder option: the reminder stays until you choose Done, Skip or Hide, and shows today's count ("Today: N done · M skipped").

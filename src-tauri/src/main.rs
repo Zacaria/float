@@ -6,13 +6,7 @@ mod usage;
 use base64::{engine::general_purpose, Engine};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::{HashMap, HashSet},
-    fs,
-    path::PathBuf,
-    sync::atomic::AtomicUsize,
-    time::Duration,
-};
+use std::{collections::HashMap, fs, path::PathBuf, sync::atomic::AtomicUsize, time::Duration};
 use tauri::menu::{
     CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder,
 };
@@ -149,7 +143,6 @@ enum Error {
 struct AppState {
     settings: Mutex<PersistedState>,
     aspect_ratio: Mutex<HashMap<String, f64>>, // per-window aspect ratio
-    adjusting_resize: Mutex<HashSet<String>>,  // per-window resize guard
     aspect_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
     click_through_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
     slideshow_toggle: Mutex<Option<CheckMenuItem<Wry>>>,
@@ -191,7 +184,6 @@ impl Default for AppState {
         Self {
             settings: Mutex::new(PersistedState::default()),
             aspect_ratio: Mutex::new(HashMap::new()),
-            adjusting_resize: Mutex::new(HashSet::new()),
             aspect_toggle: Mutex::new(None),
             click_through_toggle: Mutex::new(None),
             slideshow_toggle: Mutex::new(None),
@@ -519,7 +511,6 @@ fn create_viewer_window(app: &AppHandle) -> Result<WebviewWindow, Error> {
     if let Some(state) = app.try_state::<AppState>() {
         state.selections.lock().remove(&label);
         state.aspect_ratio.lock().remove(&label);
-        state.adjusting_resize.lock().remove(&label);
         state.last_focused_window.lock().replace(label);
     }
     let _ = window.set_focus();
@@ -549,7 +540,6 @@ fn reset_cache(app: &AppHandle) -> Result<(), Error> {
             *settings = reset;
         }
         state.aspect_ratio.lock().clear();
-        state.adjusting_resize.lock().clear();
         state.selections.lock().clear();
         state.last_focused_window.lock().take();
         // Sync menu toggles to defaults
@@ -788,6 +778,25 @@ fn apply_initial_window_state(app: &AppHandle, window: &WebviewWindow) {
     apply_window_appearance(window, &st);
 }
 
+/// Size (physical pixels) that keeps `width` and restores `ratio`, or `None`
+/// when the window already has that ratio.
+///
+/// `set_size` is asynchronous on macOS, so every correction comes back as a new
+/// `Resized` event. Returning `None` for an already-corrected size is what stops
+/// that loop; a correction must never change the width, or the loop would grow
+/// the window until AppKit aborts (the 0.2.3 crash under `set size`).
+fn aspect_locked_size(width: u32, height: u32, ratio: f64) -> Option<(u32, u32)> {
+    if width == 0 || !ratio.is_finite() || ratio <= 0.0 {
+        return None;
+    }
+    let target = (width as f64 / ratio).round().max(1.0);
+    // Allow a couple of pixels: AppKit rounds frames to whole points.
+    if (height as f64 - target).abs() <= 2.0 {
+        return None;
+    }
+    Some((width, target as u32))
+}
+
 fn wire_window_events(app_handle: &AppHandle, window: &WebviewWindow) {
     let label = window.label().to_string();
     let app_for_event = app_handle.clone();
@@ -797,24 +806,18 @@ fn wire_window_events(app_handle: &AppHandle, window: &WebviewWindow) {
                 return;
             }
             if let Some(state) = app_for_event.try_state::<AppState>() {
-                let mut adjusting = state.adjusting_resize.lock();
-                if adjusting.contains(&label) {
-                    return;
-                }
-                let st = state.settings.lock().clone();
-                if st.aspect_lock {
-                    if let Some(r) = state.aspect_ratio.lock().get(&label).copied() {
-                        if r.is_finite() && r > 0.0 {
-                            let new_w = size.width as f64;
-                            let new_h = (new_w / r).round().max(1.0);
-                            adjusting.insert(label.clone());
-                            if let Some(win) = app_for_event.get_webview_window(&label) {
-                                let _ = win.set_size(tauri::Size::Logical(tauri::LogicalSize {
-                                    width: new_w,
-                                    height: new_h,
-                                }));
-                            }
-                            adjusting.remove(&label);
+                let aspect_lock = state.settings.lock().aspect_lock;
+                if aspect_lock {
+                    let ratio = state.aspect_ratio.lock().get(&label).copied();
+                    if let Some((width, height)) =
+                        ratio.and_then(|r| aspect_locked_size(size.width, size.height, r))
+                    {
+                        if let Some(win) = app_for_event.get_webview_window(&label) {
+                            // `Resized` reports physical pixels: answer in physical pixels.
+                            let _ = win.set_size(tauri::Size::Physical(tauri::PhysicalSize {
+                                width,
+                                height,
+                            }));
                         }
                     }
                 }
@@ -842,7 +845,6 @@ fn wire_window_events(app_handle: &AppHandle, window: &WebviewWindow) {
                     }
                     state.selections.lock().remove(&label);
                     state.aspect_ratio.lock().remove(&label);
-                    state.adjusting_resize.lock().remove(&label);
 
                     let mut last_focused = state.last_focused_window.lock();
                     if last_focused.as_deref() == Some(label.as_str()) {
@@ -1826,7 +1828,37 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::wrapped_selection_index;
+    use super::{aspect_locked_size, wrapped_selection_index};
+
+    #[test]
+    fn aspect_lock_corrects_height_and_keeps_width() {
+        // 3:2 image, window forced to 480x480 px by System Events.
+        assert_eq!(aspect_locked_size(480, 480, 1.5), Some((480, 320)));
+        // Retina: same request arrives as 960x640 physical px and already fits.
+        assert_eq!(aspect_locked_size(960, 640, 1.5), None);
+    }
+
+    #[test]
+    fn aspect_lock_correction_settles_after_one_resize() {
+        // Replays the macOS loop: each correction comes back as a new Resized event.
+        for &(w, h, ratio) in &[(960, 640, 0.75), (480, 480, 1.5), (1001, 77, 16.0 / 9.0)] {
+            let (mut width, mut height) = (w, h);
+            let mut corrections = 0;
+            while let Some(next) = aspect_locked_size(width, height, ratio) {
+                (width, height) = next;
+                corrections += 1;
+                assert!(corrections <= 1, "resize loop for {w}x{h} at {ratio}");
+            }
+            assert_eq!(width, w, "the correction must never grow the window");
+        }
+    }
+
+    #[test]
+    fn aspect_lock_ignores_invalid_ratios() {
+        assert_eq!(aspect_locked_size(480, 320, 0.0), None);
+        assert_eq!(aspect_locked_size(480, 320, f64::NAN), None);
+        assert_eq!(aspect_locked_size(0, 320, 1.5), None);
+    }
 
     #[test]
     fn wrapped_selection_moves_forward_and_wraps() {
