@@ -1,146 +1,86 @@
-# Float
+<p align="center">
+  <img src="docs/img/hero.png" alt="Float keeping a reference image above a code editor, with an exercise reminder in the corner" width="100%">
+</p>
 
-Float started with a small annoyance: reference images kept disappearing behind the editor. It is the small native utility I wanted: open an image or a set, keep it above the workspace, and get the viewer out of the way. Float supports macOS and Windows, with Linux available for development only. Stable behavior is defined in `openspec/specs/`; the current Settings work is tracked in `openspec/changes/redesign-settings-surface/` until its final cross-platform verification is complete.
+<h1 align="center">Float</h1>
+
+<p align="center">
+  Float started with a small annoyance: reference images kept disappearing behind the editor.
+  <br>
+  <b>It keeps an image above your workspace and gets the viewer out of the way.</b>
+  <br>
+  A small native viewer for macOS and Windows.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Zacaria/float/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Zacaria/float?style=flat-square&color=8c7bff&label=release"></a>
+  <img alt="Platforms: macOS and Windows" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows-79b8ff?style=flat-square">
+  <img alt="Built with Tauri 2" src="https://img.shields.io/badge/built%20with-Tauri%202-ff9a72?style=flat-square">
+  <a href="#license"><img alt="License: Apache-2.0 or MIT" src="https://img.shields.io/badge/license-Apache--2.0%20%7C%20MIT-a6a8b0?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#features">Features</a> ·
+  <a href="https://zacaria.github.io/float/">Website</a> ·
+  <a href="docs/usage.md">Usage guide</a> ·
+  <a href="docs/development.md">Development</a> ·
+  <a href="docs/releasing.md">Releasing</a>
+</p>
+
+## Install
+
+- **macOS** (universal, notarized): [Float-macos-universal.dmg](https://github.com/Zacaria/float/releases/latest/download/Float-macos-universal.dmg) · [checksum](https://github.com/Zacaria/float/releases/latest/download/Float-macos-universal.sha256)
+- **Windows** (x64 installer): [Float-windows-x64-setup.exe](https://github.com/Zacaria/float/releases/latest/download/Float-windows-x64-setup.exe)
+
+Open the DMG and move Float to Applications, or run the Windows installer. Float opens as an always-on-top window; pick an image with **File › Open…** and it stays above every app until you close it. New versions are published on [GitHub Releases](https://github.com/Zacaria/float/releases) and the [website](https://zacaria.github.io/float/). Linux builds run from source for development only.
 
 ## Features
-- Always-on-top window on launch (macOS + Windows).
-- Open an image via File → Open… (`Cmd/Ctrl+O`); title shows the filename.
-- Manual Fit to Image Now (`Cmd/Ctrl+F`) when the viewer window needs resizing.
-- Dedicated Settings window (`Cmd+,`) with Behavior and Appearance tabs.
-- Configurable slideshow timing with looping previous/next navigation for multi-image selections.
-- Real native window opacity control plus durable aspect-lock and click-through preferences.
-- Per-window image isolation, so changing one Float window does not replace another.
-- Polished empty, missing-file, and failed-load states.
 
-Relevant specs: `openspec/specs/always-on-top/`, `openspec/specs/file-selection/`, `openspec/specs/display-image/`, `openspec/specs/fit-window/`, `openspec/specs/aspect-lock/`, `openspec/specs/menu-and-shortcuts/`, `openspec/specs/window-size/`, and `openspec/changes/redesign-settings-surface/` for the pending Settings delta.
+<p align="center">
+  <img src="docs/img/demo.gif" alt="Float pinned over a code editor, a reminder appearing over a document, then a translucent sketch traced through with click-through on" width="100%">
+</p>
 
-## Reminder mode
+### Keep the reference on top
 
-Open **Settings › Reminder**, choose a folder of images or videos, set the interval and display duration, then enable Reminder mode. While it is on, Float hides its viewer windows so only the reminder appears; **File › Open…** or the Dock icon bring a viewer back, and turning Reminder mode off reopens them. Float shows files in natural name order and remembers the next file. Use **Reminder › Next Reminder Now** to show the next file immediately, or **Pause Reminders** to pause or resume the schedule. Click a reminder or press Escape to dismiss it when **Wait until done** is off.
+Open an image or a whole set (`Cmd/Ctrl+O`) and Float keeps it above your editor, browser or design tool. Each window holds its own image, sets play as a looping slideshow, and **Fit to Image Now** (`Cmd/Ctrl+F`) snaps the window to the picture.
 
-Enable **Wait until done** to keep each reminder visible until you choose Done, Skip, or Hide. Hide (or Escape) brings the same file back next time; the Reminder menu shows today's done and skipped counts.
+<img src="docs/img/feature-pin.png" alt="A Float window showing a landing page reference above a code editor" width="100%">
 
-## Usage statistics
+### See through it
 
-At launch and once a day, Float sends the project name, a random install ID, event type, app version, operating system, and the names of enabled features (reminder, slideshow, click-through, aspect lock, and blur). It never sends file names or paths. Turn off **Share anonymous usage statistics** in Settings to stop sending.
+**Settings › Appearance** changes the real window opacity, not just a dimmed picture, so the work underneath stays readable. Settings open in their own window with `Cmd+,` / `Ctrl+,`.
 
-## Platforms
-- macOS: supported (development and bundled app).
-- Windows: supported (development and NSIS installer).
-- Linux: dev-only; no packaged binary yet (build/run locally).
+<img src="docs/img/feature-opacity.png" alt="Float Settings, Appearance tab, with window opacity at 45% over a sketch" width="100%">
 
-## Prerequisites
-- Rust toolchain (`rustup`, `cargo`).
-- Tauri CLI for bundling/dev: `cargo install tauri-cli`.
-- Platform deps:
-  - macOS: Xcode Command Line Tools.
-  - Windows: Visual Studio Build Tools (MSVC) + WebView2 Runtime.
-  - Linux: system dependencies per Tauri docs; only dev run covered here.
-- Optional: `just` for common tasks (install via `cargo install just`).
+### Trace through it
 
-## Local Development
+Turn on **Click-through overlay** and your clicks land on the app below, so you can draw over a translucent reference. **Lock aspect ratio** keeps manual resizing to the image's proportions.
+
+<img src="docs/img/feature-click-through.png" alt="Float Settings, Behavior tab, with Click-through overlay on while a sketch is traced underneath" width="100%">
+
+### Get reminded to move
+
+**Reminder mode** shows the next image or video from a folder on a schedule, above everything, and hides the viewers meanwhile. With **Wait until done**, each reminder stays until you choose Done, Skip or Hide, and the Reminder menu counts today's done and skipped.
+
+<img src="docs/img/feature-reminder.png" alt="A squat exercise reminder with Done, Skip and Hide buttons over a document, next to the Reminder settings" width="100%">
+
+<sub>Screenshots and the demo use sample files: a demo landing page, a sketch and public-domain exercise animations.</sub>
+
+More: [all features and shortcuts](docs/usage.md).
+
+## Privacy
+
+At launch and once a day, Float sends anonymous usage statistics: never file names or paths. Turn off **Share anonymous usage statistics** in Settings to stop. [What is sent](docs/usage.md#usage-statistics).
+
+## Development
+
 ```sh
-just tauri-dev            # Runs Tauri in dev mode
-```
-- The window launches always-on-top; use File → Open… to pick an image or image set, and `Cmd+,` / `Ctrl+,` to open Settings.
-
-## UI Tests (Playwright)
-- Install Node.js 20+ and run `npm ci` to grab Playwright.
-- Run `npm run test:ui` for the mocked frontend coverage in `tests/ui-mock.spec.ts` and `tests/settings-panel.spec.ts`.
-- Install the Tauri WebDriver once via `cargo install tauri-driver --locked` so the `tauri-driver` binary is on your `PATH` (or export `TAURI_DRIVER_PATH` pointing to it).
-- Run `npm run test:ui:tauri` for the Playwright smoke test in `tests/tauri-driver.spec.ts`.
-
-## Native macOS Verification
-- `just tauri-check-open-target src-tauri/icons/icon.png` launches Tauri dev with a deterministic image path, opens a new viewer window, triggers `Open…`, and checks that the chosen image loads into the front window rather than an older one.
-- This harness is macOS-only and requires Accessibility permission for the host app running the command because it drives the real app menu through `System Events`.
-- Use it when desktop-native multi-window behavior is in doubt and the mocked UI tests are not enough.
-
-## Internal Packaging
-```sh
-just tauri-build          # Build bundles for the current host platform
-```
-Platform outputs:
-- macOS: app bundle at `src-tauri/target/release/bundle/macos/Float.app` and DMG under `src-tauri/target/release/bundle/dmg/`.
-- Windows: NSIS installer under `src-tauri/target/release/bundle/nsis/`.
-
-To open the built macOS app locally:
-```sh
-just tauri-open
+just tauri-dev    # run the app in dev mode
+npm run test:ui   # mocked frontend tests
 ```
 
-### Windows cross-build from macOS
-```sh
-just tauri-build-windows
-```
-- Installs the `x86_64-pc-windows-msvc` Rust target and `cargo-xwin` if missing, then cross-builds the Tauri shell.
-- Outputs a Windows executable at `src-tauri/target/x86_64-pc-windows-msvc/release/Float.exe` for quick sharing/tests (NSIS packaging still requires Windows or CI).
-
-### Legacy winit app (macOS only)
-```sh
-just build-run            # cargo run
-just bundle-run           # cargo bundle --release (macOS .app)
-```
-
-## Public Release
-
-The public distribution channel is:
-
-- GitHub Pages for the landing page
-- GitHub Releases for the public downloadable assets
-
-Public release assets are published with stable names:
-
-- `Float-macos-universal.dmg`
-- `Float-macos-universal.sha256`
-- `Float-windows-x64-setup.exe`
-
-The landing page lives in `site/` and links to:
-
-- `https://github.com/Zacaria/float/releases/latest/download/Float-macos-universal.dmg`
-- `https://github.com/Zacaria/float/releases/latest/download/Float-macos-universal.sha256`
-- `https://github.com/Zacaria/float/releases/latest/download/Float-windows-x64-setup.exe`
-
-The landing page highlights both supported public downloads: the notarized macOS DMG and the Windows x64 installer.
-
-### CI release flow
-
-1. Version and changelog changes are prepared in the repository; `release-plz` creates the matching `v*` tag and GitHub Release from `.github/workflows/release-plz.yml`, then dispatches the bundle workflow at that exact tag.
-2. `.github/workflows/release-bundles.yml` builds a universal macOS bundle for the dispatched `v*` tag, signs it with a `Developer ID Application` certificate, staples and validates the notarized app and DMG, generates `Float-macos-universal.sha256`, builds the Windows NSIS installer, and publishes all three public assets to the GitHub Release.
-3. `.github/workflows/pages.yml` deploys the static landing page from `site/` to GitHub Pages on `master`.
-
-Before public artifact upload, both native build jobs run branding and release
-regression tests and inspect the final containers. macOS checks the icon and
-version inside the mounted, notarized DMG; Windows checks PE icons and versions
-in the NSIS installer, built/installed app and uninstaller. Publication depends
-on both jobs succeeding. JSON evidence is retained as separate CI artifacts;
-public download names stay unchanged. Native verification runs on CI, and
-compiled web assets that cannot be extracted are reported as inaccessible.
-See [packaged verification](docs/releasing.md#packaged-verification).
-
-
-### CI secret contract
-
-The macOS public release workflow requires these repository secrets:
-
-- `APPLE_CERTIFICATE`
-- `APPLE_CERTIFICATE_PASSWORD`
-- `APPLE_ID`
-- `APPLE_PASSWORD`
-- `APPLE_TEAM_ID`
-
-See [`docs/releasing.md`](docs/releasing.md) for the exact contract, fallback commands, and the release checklist.
-
-## Troubleshooting
-- **Tauri missing deps**: install platform prereqs (Xcode CLT on macOS; MSVC + WebView2 on Windows).
-- **Linux**: if building locally, ensure WebKit/WebView2 deps required by Tauri are installed; packaging not yet supported.
-- **Window/menu missing**: ensure you’re running the Tauri shell (`just tauri-dev` or `just tauri-build`) and not the legacy winit binary unless you’re on macOS.
-- **macOS native verification not working**: grant Accessibility permission to the host app running `osascript` before using `just tauri-check-open-target ...`.
-
-## Contributing
-- Specs live under `openspec/specs/`; proposed changes go in `openspec/changes/`.
-- Prefer `just tauri-dev` for local runs; keep changes small and update specs when behavior changes.
-- Commit subjects must use Conventional Commits such as `feat: ...`, `fix(menu): ...`, or `chore!: ...`.
-- Run `just install-git-hooks` once to enable the local `commit-msg` guard, or validate a range manually with `just check-commits origin/master..HEAD`.
+Prerequisites, tests, native verification, packaging and contributing rules are in [docs/development.md](docs/development.md); the release flow is in [docs/releasing.md](docs/releasing.md).
 
 ## License
 
