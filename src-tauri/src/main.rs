@@ -42,6 +42,8 @@ struct PersistedState {
     usage_stats_enabled: bool,
     install_id: Option<String>,
     usage_last_ping_ms: Option<u64>,
+    // Stored under a new key so the notice shows once more now that actions are counted.
+    #[serde(rename = "usage_actions_notice_seen")]
     usage_notice_seen: bool,
     aspect_lock: bool,
     click_through: bool,
@@ -396,9 +398,22 @@ fn show_viewer_windows(app: &AppHandle) {
     }
 }
 
+fn track(app: &AppHandle, use_case: usage::UseCase) {
+    let settings = app.state::<AppState>().settings.lock().clone();
+    if let Some(mut ping) =
+        usage::build_ping(&settings, "click", &app.package_info().version.to_string())
+    {
+        ping.use_case = Some(use_case);
+        usage::send(usage::endpoint(), ping);
+    }
+}
+
 fn apply_viewer_change(app: &AppHandle, was_running: bool, now_running: bool) {
     match reminder::viewer_change(was_running, now_running) {
-        Some(reminder::ViewerChange::Hide) => hide_viewer_windows(app),
+        Some(reminder::ViewerChange::Hide) => {
+            hide_viewer_windows(app);
+            track(app, usage::REMINDER_STARTED);
+        }
         Some(reminder::ViewerChange::Show) => show_viewer_windows(app),
         None => {}
     }
@@ -1039,6 +1054,7 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
         load_state(&app)
     };
     let was_running = reminders_running(&st);
+    let slideshow_was_enabled = st.slideshow_enabled;
     if let Some(enabled) = update.usage_stats_enabled {
         st.usage_stats_enabled = enabled;
     }
@@ -1112,6 +1128,9 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
         *state.settings.lock() = st.clone();
     }
     emit_settings_changed(&app, &st);
+    if !slideshow_was_enabled && st.slideshow_enabled {
+        track(&app, usage::SLIDESHOW_STARTED);
+    }
     if reminder_changed {
         apply_viewer_change(&app, was_running, reminders_running(&st));
         restart_reminder(&app);
@@ -1164,6 +1183,9 @@ fn reminder_action(app: AppHandle, action: String) -> Result<(), String> {
             save_state(&app, None, next.clone()).map_err(|e| e.to_string())?;
             *settings = next.clone();
             drop(settings);
+            if action == "done" {
+                track(&app, usage::REMINDER_DONE);
+            }
             emit_settings_changed(&app, &next);
             refresh_reminder_today(&app, &next);
         }
@@ -1382,7 +1404,11 @@ fn pick_and_apply_selection(app: AppHandle, target_label: Option<String>) -> Opt
                 .or_else(|| focused_viewer_window(&app))
             {
                 show_window(&win);
-                return apply_selection(&app, &win, vec![test_path]);
+                let selected = apply_selection(&app, &win, vec![test_path]);
+                if selected.is_some() {
+                    track(&app, usage::FILE_OPENED);
+                }
+                return selected;
             }
         } else {
             return None;
@@ -1401,7 +1427,11 @@ fn pick_and_apply_selection(app: AppHandle, target_label: Option<String>) -> Opt
         // Opening a file is an explicit choice: show the viewer even while
         // reminder mode keeps it hidden. Reminders keep running.
         show_window(&win);
-        apply_selection(&app, &win, files)
+        let selected = apply_selection(&app, &win, files);
+        if selected.is_some() {
+            track(&app, usage::FILE_OPENED);
+        }
+        selected
     } else {
         None
     }
@@ -1778,11 +1808,15 @@ fn main() {
                     } else {
                         !s.slideshow_enabled
                     };
+                    let started = !s.slideshow_enabled && new_state;
                     s.slideshow_enabled = new_state;
                     let maybe_viewer = focused_viewer_window(app);
                     let _ = save_state(app, maybe_viewer.as_ref(), s.clone());
                     *state.settings.lock() = s;
                     emit_settings_changed(app, &state.settings.lock().clone());
+                    if started {
+                        track(app, usage::SLIDESHOW_STARTED);
+                    }
                 }
             }
             _ => {}

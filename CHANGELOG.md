@@ -4,6 +4,8 @@ All notable changes to this project will be documented here. Release automation 
 
 ## Unreleased
 
+- Anonymous usage stats now count four actions: files opened, reminders turned on, reminders done and slideshows started. The first-launch notice shows once more to say so; the Settings opt-out still stops everything.
+
 ## 0.4.1 - 2026-12-16
 
 - Fix a crash on Retina Macs when "Lock aspect ratio on resize" is on and another app or a script resizes the window: the ratio correction no longer grows the window until macOS aborts.

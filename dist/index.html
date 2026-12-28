@@ -1140,7 +1140,7 @@
         const settings = await loadSettings();
         if (label && label !== 'reminder' && settings?.usage_notice_pending) {
           const notice = document.getElementById('usageNotice');
-          notice.textContent = `Float sends anonymous usage stats (version, OS, features on). Turn them off in Settings (${isMacPlatform() ? '⌘,' : 'Ctrl+,'}).`;
+          notice.textContent = `Float sends anonymous usage stats (version, OS, features on, and actions such as opening a file). Turn them off in Settings (${isMacPlatform() ? '⌘,' : 'Ctrl+,'}).`;
           notice.hidden = false;
           await invoke('ack_usage_notice');
         }

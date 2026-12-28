@@ -4,6 +4,30 @@ use std::time::Duration;
 
 pub const DEFAULT_ENDPOINT: &str = "https://havesome-feedback.havesomecode.io/v1/usage";
 
+// Contract: code slug a-z0-9_- max 32; French plural label max 60, shown after a number, never user text.
+#[derive(Serialize)]
+pub struct UseCase {
+    code: &'static str,
+    label: &'static str,
+}
+
+pub const FILE_OPENED: UseCase = UseCase {
+    code: "file-opened",
+    label: "ouvertures de fichiers",
+};
+pub const REMINDER_STARTED: UseCase = UseCase {
+    code: "reminder-started",
+    label: "rappels activés",
+};
+pub const REMINDER_DONE: UseCase = UseCase {
+    code: "reminder-done",
+    label: "rappels terminés",
+};
+pub const SLIDESHOW_STARTED: UseCase = UseCase {
+    code: "slideshow-started",
+    label: "diaporamas lancés",
+};
+
 #[derive(Serialize)]
 pub struct UsagePing {
     project: &'static str,
@@ -12,6 +36,8 @@ pub struct UsagePing {
     version: String,
     os: &'static str,
     features: Vec<&'static str>,
+    #[serde(flatten)]
+    pub use_case: Option<UseCase>,
 }
 
 pub fn endpoint() -> String {
@@ -43,6 +69,7 @@ pub fn build_ping(settings: &PersistedState, event: &str, version: &str) -> Opti
         version: version.into(),
         os: std::env::consts::OS,
         features,
+        use_case: None,
     })
 }
 
@@ -110,6 +137,31 @@ mod tests {
         assert!(serialized.contains("reminder"));
         for forbidden in ["Secret", "someone", "/"] {
             assert!(!serialized.contains(forbidden));
+        }
+    }
+
+    #[test]
+    fn click_use_cases_have_stable_valid_codes_and_labels() {
+        let cases = [
+            (FILE_OPENED, "file-opened", "ouvertures de fichiers"),
+            (REMINDER_STARTED, "reminder-started", "rappels activés"),
+            (REMINDER_DONE, "reminder-done", "rappels terminés"),
+            (SLIDESHOW_STARTED, "slideshow-started", "diaporamas lancés"),
+        ];
+        let mut codes = std::collections::HashSet::new();
+        for (use_case, code, label) in cases {
+            let mut ping = build_ping(&fixture(), "click", "0.3.0").unwrap();
+            ping.use_case = Some(use_case);
+            let json = serde_json::to_value(ping).unwrap();
+            assert_eq!(json["event"], "click");
+            assert_eq!(json["code"], code);
+            assert_eq!(json["label"], label);
+            assert!(!code.is_empty() && code.len() <= 32);
+            assert!(code
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-'));
+            assert!(!label.is_empty() && label.chars().count() <= 60);
+            assert!(codes.insert(code));
         }
     }
 

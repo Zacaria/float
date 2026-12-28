@@ -71,7 +71,7 @@ More: [all features and shortcuts](docs/usage.md).
 
 ## Privacy
 
-At launch and once a day, Float sends anonymous usage statistics: never file names or paths. Turn off **Share anonymous usage statistics** in Settings to stop. [What is sent](docs/usage.md#usage-statistics).
+At launch, once a day and on four actions such as opening a file, Float sends anonymous usage statistics: never file names or paths. Turn off **Share anonymous usage statistics** in Settings to stop. [What is sent](docs/usage.md#usage-statistics).
 
 ## Development
 
