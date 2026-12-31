@@ -240,25 +240,69 @@ fn logical_outer_size(win: &WebviewWindow) -> Option<(f64, f64)> {
     None
 }
 
-fn save_state(
-    app: &AppHandle,
-    win: Option<&WebviewWindow>,
-    mut st: PersistedState,
-) -> Result<(), Error> {
-    if let Some(win) = win.filter(|win| is_viewer_window_label(win.label())) {
-        if let Some((logical_w, logical_h)) = logical_outer_size(win) {
-            st.window_w = Some(logical_w);
-            st.window_h = Some(logical_h);
-            st.window_size_units = Some(WindowSizeUnits::Logical);
-        } else if let Ok(size) = win.outer_size() {
-            st.window_w = Some(size.width as f64);
-            st.window_h = Some(size.height as f64);
-            st.window_size_units = Some(WindowSizeUnits::Physical);
-        }
-    }
-    let path = config_path(app)?;
-    fs::write(path, serde_json::to_vec_pretty(&st)?)?;
+fn write_state(app: &AppHandle, settings: &PersistedState) -> Result<(), Error> {
+    fs::write(config_path(app)?, serde_json::to_vec_pretty(settings)?)?;
     Ok(())
+}
+
+enum Save {
+    ViewerSize,
+    Settings(PersistedState),
+    // Menu toggles and automatic reminder advances also apply in memory if the write fails.
+    BestEffort(PersistedState),
+}
+
+fn state_for_save(
+    current: &PersistedState,
+    update: Save,
+    size: Option<(f64, f64, WindowSizeUnits)>,
+) -> PersistedState {
+    let mut next = match update {
+        Save::ViewerSize => current.clone(),
+        Save::Settings(next) | Save::BestEffort(next) => next,
+    };
+    if let Some((width, height, units)) = size {
+        next.window_w = Some(width);
+        next.window_h = Some(height);
+        next.window_size_units = Some(units);
+    } else {
+        // A settings update may have been prepared before the last resize.
+        next.window_w = current.window_w;
+        next.window_h = current.window_h;
+        next.window_size_units = current.window_size_units.clone();
+    }
+    next
+}
+
+// Callers already holding settings use write_state directly. Querying the
+// window can wait on the main thread, so measure before taking the lock.
+fn save_state(app: &AppHandle, win: Option<&WebviewWindow>, update: Save) -> Result<(), Error> {
+    let size = win
+        .filter(|win| is_viewer_window_label(win.label()))
+        .and_then(|win| {
+            logical_outer_size(win)
+                .map(|(w, h)| (w, h, WindowSizeUnits::Logical))
+                .or_else(|| {
+                    let size = win.outer_size().ok()?;
+                    Some((
+                        size.width as f64,
+                        size.height as f64,
+                        WindowSizeUnits::Physical,
+                    ))
+                })
+        });
+    if let Some(state) = app.try_state::<AppState>() {
+        let mut settings = state.settings.lock();
+        let best_effort = matches!(update, Save::BestEffort(_));
+        let next = state_for_save(&settings, update, size);
+        let result = write_state(app, &next);
+        if result.is_ok() || best_effort {
+            *settings = next;
+        }
+        result
+    } else {
+        write_state(app, &state_for_save(&load_state(app), update, size))
+    }
 }
 
 fn schedule_size_save(app: AppHandle, label: String, win: WebviewWindow) {
@@ -272,13 +316,7 @@ fn schedule_size_save(app: AppHandle, label: String, win: WebviewWindow) {
         let label_for_task = label.clone();
         let handle = async_runtime::spawn(async move {
             sleep(Duration::from_millis(500)).await;
-            if let Some(state) = app_for_task.try_state::<AppState>() {
-                let st = state.settings.lock().clone();
-                let _ = save_state(&app_for_task, Some(&win_for_task), st);
-            } else {
-                let st = load_state(&app_for_task);
-                let _ = save_state(&app_for_task, Some(&win_for_task), st);
-            }
+            let _ = save_state(&app_for_task, Some(&win_for_task), Save::ViewerSize);
             if let Some(state) = app_for_task.try_state::<AppState>() {
                 state.pending_save.lock().remove(&label_for_task);
             }
@@ -551,7 +589,7 @@ fn reset_cache(app: &AppHandle) -> Result<(), Error> {
                 usage_notice_seen: settings.usage_notice_seen,
                 ..Default::default()
             };
-            save_state(app, None, reset.clone())?;
+            write_state(app, &reset)?;
             *settings = reset;
         }
         state.aspect_ratio.lock().clear();
@@ -691,13 +729,7 @@ fn apply_active_file(
     }
 
     // Persist viewer size without treating the active file as shared settings state.
-    if let Some(state) = app.try_state::<AppState>() {
-        let st = state.settings.lock().clone();
-        let _ = save_state(app, Some(window), st);
-    } else {
-        let st = load_state(app);
-        let _ = save_state(app, Some(window), st);
-    }
+    let _ = save_state(app, Some(window), Save::ViewerSize);
 
     emit_active_file(
         window,
@@ -862,8 +894,7 @@ fn wire_window_events(app_handle: &AppHandle, window: &WebviewWindow) {
                 if let Some(state) = app_for_event.try_state::<AppState>() {
                     *state.last_focused_window.lock() = Some(label.clone());
                     if let Some(win) = app_for_event.get_webview_window(&label) {
-                        let st = state.settings.lock().clone();
-                        let _ = save_state(&app_for_event, Some(&win), st);
+                        let _ = save_state(&app_for_event, Some(&win), Save::ViewerSize);
                     }
                 }
             }
@@ -1039,7 +1070,7 @@ fn ack_usage_notice(app: AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
     let mut settings = state.settings.lock();
     settings.usage_notice_seen = true;
-    save_state(&app, None, settings.clone()).map_err(|e| e.to_string())
+    write_state(&app, &settings).map_err(|e| e.to_string())
 }
 
 #[derive(Default, Deserialize)]
@@ -1137,10 +1168,8 @@ fn set_settings(app: AppHandle, update: SettingsUpdate) -> Result<SettingsPayloa
         st.blur_enabled = v;
         apply_window_appearance_to_all_windows(&app, &st);
     }
-    save_state(&app, maybe_viewer.as_ref(), st.clone()).map_err(|e| e.to_string())?;
-    if let Some(state) = app.try_state::<AppState>() {
-        *state.settings.lock() = st.clone();
-    }
+    save_state(&app, maybe_viewer.as_ref(), Save::Settings(st.clone()))
+        .map_err(|e| e.to_string())?;
     emit_settings_changed(&app, &st);
     if !slideshow_was_enabled && st.slideshow_enabled {
         track(&app, usage::SLIDESHOW_STARTED);
@@ -1194,7 +1223,7 @@ fn reminder_action(app: AppHandle, action: String) -> Result<(), String> {
             }
             next.reminder_next_index =
                 reminder::next_index(next.reminder_next_index, reminder_files(&next).len());
-            save_state(&app, None, next.clone()).map_err(|e| e.to_string())?;
+            write_state(&app, &next).map_err(|e| e.to_string())?;
             *settings = next.clone();
             drop(settings);
             if action == "done" {
@@ -1323,8 +1352,7 @@ fn present_next_reminder_on_main(app: &AppHandle) {
     }
     if !st.reminder_require_done {
         st.reminder_next_index = reminder::next_index(index, files.len());
-        let _ = save_state(app, None, st.clone());
-        *state.settings.lock() = st.clone();
+        let _ = save_state(app, None, Save::BestEffort(st.clone()));
         emit_settings_changed(app, &st);
         let handle = app.clone();
         let display = reminder::clamp_display_s(st.reminder_display_s, st.reminder_interval_min);
@@ -1364,8 +1392,7 @@ async fn choose_reminder_folder(app: AppHandle) -> Result<SettingsPayload, Strin
     if let Some(path) = picked {
         st.reminder_folder = Some(path);
         st.reminder_next_index = 0;
-        save_state(&app, None, st.clone()).map_err(|e| e.to_string())?;
-        *state.settings.lock() = st.clone();
+        save_state(&app, None, Save::Settings(st.clone())).map_err(|e| e.to_string())?;
         emit_settings_changed(&app, &st);
         apply_viewer_change(&app, was_running, reminders_running(&st));
         restart_reminder(&app);
@@ -1640,7 +1667,7 @@ fn main() {
                 if ping.is_some() {
                     settings.usage_last_ping_ms = Some(now_ms());
                 }
-                save_state(&app_handle, None, settings.clone())?;
+                write_state(&app_handle, &settings)?;
                 *state.settings.lock() = settings;
                 if let Some(ping) = ping {
                     usage::send(usage::endpoint(), ping);
@@ -1670,7 +1697,7 @@ fn main() {
                     let mut settings = state.settings.lock();
                     let mut next = settings.clone();
                     if roll_reminder_day(&mut next) {
-                        if let Err(err) = save_state(&day_app, None, next.clone()) {
+                        if let Err(err) = write_state(&day_app, &next) {
                             eprintln!("reminder day save failed: {err}");
                             continue;
                         }
@@ -1695,7 +1722,7 @@ fn main() {
                             &usage_app.package_info().version.to_string(),
                         ) {
                             settings.usage_last_ping_ms = Some(now);
-                            let _ = save_state(&usage_app, None, settings.clone());
+                            let _ = write_state(&usage_app, &settings);
                             usage::send(usage::endpoint(), ping);
                         }
                     }
@@ -1749,8 +1776,7 @@ fn main() {
                         .clone()
                         .and_then(|label| app.get_webview_window(&label))
                     {
-                        let st = state.settings.lock().clone();
-                        let _ = save_state(app, Some(&win), st);
+                        let _ = save_state(app, Some(&win), Save::ViewerSize);
                     }
                 }
                 app.exit(0);
@@ -1784,8 +1810,7 @@ fn main() {
                     };
                     s.aspect_lock = new_state;
                     let maybe_viewer = focused_viewer_window(app);
-                    let _ = save_state(app, maybe_viewer.as_ref(), s.clone());
-                    *state.settings.lock() = s;
+                    let _ = save_state(app, maybe_viewer.as_ref(), Save::BestEffort(s));
                     emit_settings_changed(app, &state.settings.lock().clone());
                 }
             }
@@ -1805,8 +1830,7 @@ fn main() {
                     s.click_through = new_state;
                     apply_click_through_to_all_windows(app, new_state);
                     let maybe_viewer = focused_viewer_window(app);
-                    let _ = save_state(app, maybe_viewer.as_ref(), s.clone());
-                    *state.settings.lock() = s;
+                    let _ = save_state(app, maybe_viewer.as_ref(), Save::BestEffort(s));
                     emit_settings_changed(app, &state.settings.lock().clone());
                 }
             }
@@ -1825,8 +1849,7 @@ fn main() {
                     let started = !s.slideshow_enabled && new_state;
                     s.slideshow_enabled = new_state;
                     let maybe_viewer = focused_viewer_window(app);
-                    let _ = save_state(app, maybe_viewer.as_ref(), s.clone());
-                    *state.settings.lock() = s;
+                    let _ = save_state(app, maybe_viewer.as_ref(), Save::BestEffort(s));
                     emit_settings_changed(app, &state.settings.lock().clone());
                     if started {
                         track(app, usage::SLIDESHOW_STARTED);
@@ -1879,9 +1902,52 @@ mod tests {
     use std::collections::HashMap;
 
     use super::{
-        aspect_locked_size, aspect_ratio_from_dimensions, update_aspect_ratio,
-        wrapped_selection_index,
+        aspect_locked_size, aspect_ratio_from_dimensions, state_for_save, update_aspect_ratio,
+        wrapped_selection_index, PersistedState, Save, WindowSizeUnits,
     };
+
+    #[test]
+    fn reminder_save_preserves_the_latest_viewer_size() {
+        let initial = PersistedState {
+            window_w: Some(640.0),
+            window_h: Some(480.0),
+            window_size_units: Some(WindowSizeUnits::Physical),
+            ..Default::default()
+        };
+        let mut reminder = initial.clone();
+        reminder.reminder_next_index = 1;
+
+        let resized = state_for_save(
+            &initial,
+            Save::ViewerSize,
+            Some((960.5, 600.0, WindowSizeUnits::Logical)),
+        );
+        let saved = state_for_save(&resized, Save::BestEffort(reminder), None);
+
+        assert_eq!(saved.window_w, Some(960.5));
+        assert_eq!(saved.window_h, Some(600.0));
+        assert_eq!(saved.window_size_units, Some(WindowSizeUnits::Logical));
+        assert_eq!(saved.reminder_next_index, 1);
+    }
+
+    #[test]
+    fn physical_fallback_and_settings_survive_a_save_without_a_size() {
+        let settings = PersistedState {
+            reminder_done_today: 2,
+            ..Default::default()
+        };
+        let resized = state_for_save(
+            &settings,
+            Save::ViewerSize,
+            Some((1920.0, 1200.0, WindowSizeUnits::Physical)),
+        );
+        let saved = state_for_save(&resized, Save::ViewerSize, None);
+
+        assert_eq!(saved.window_w, Some(1920.0));
+        assert_eq!(saved.window_h, Some(1200.0));
+        assert_eq!(saved.window_size_units, Some(WindowSizeUnits::Physical));
+        assert_eq!(saved.reminder_done_today, 2);
+    }
 
     #[test]
     fn unavailable_dimensions_clear_cached_aspect_ratio() {
