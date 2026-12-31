@@ -868,19 +868,17 @@ fn wire_window_events(app_handle: &AppHandle, window: &WebviewWindow) {
                 }
             }
         }
-        WindowEvent::Destroyed => {
-            if is_viewer_window_label(&label) {
-                if let Some(state) = app_for_event.try_state::<AppState>() {
-                    if let Some(handle) = state.pending_save.lock().remove(&label) {
-                        handle.abort();
-                    }
-                    state.selections.lock().remove(&label);
-                    state.aspect_ratio.lock().remove(&label);
+        WindowEvent::Destroyed if is_viewer_window_label(&label) => {
+            if let Some(state) = app_for_event.try_state::<AppState>() {
+                if let Some(handle) = state.pending_save.lock().remove(&label) {
+                    handle.abort();
+                }
+                state.selections.lock().remove(&label);
+                state.aspect_ratio.lock().remove(&label);
 
-                    let mut last_focused = state.last_focused_window.lock();
-                    if last_focused.as_deref() == Some(label.as_str()) {
-                        last_focused.take();
-                    }
+                let mut last_focused = state.last_focused_window.lock();
+                if last_focused.as_deref() == Some(label.as_str()) {
+                    last_focused.take();
                 }
             }
         }
