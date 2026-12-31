@@ -2,6 +2,8 @@
   "name": "float-e2e",
   "private": true,
   "devDependencies": {
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
     "@playwright/test": "^1.50.0"
   },
   "scripts": {
