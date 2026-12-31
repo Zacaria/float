@@ -1,9 +1,9 @@
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import textwrap
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / '.github/workflows/pr-title.yml').read_text()
@@ -16,7 +16,7 @@ def step_script(name):
 
 def run_script(name, cwd=ROOT, **env):
     return subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', step_script(name)],
-                          cwd=cwd, env={**os.environ, **env}, capture_output=True, text=True)
+                          cwd=cwd, env={**os.environ, **env}, capture_output=True, text=True, check=False)
 
 
 class CommitlintTest(unittest.TestCase):

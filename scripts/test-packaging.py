@@ -1,10 +1,10 @@
 """Real byte fixtures test assertions; native signing/install commands are not simulated successes."""
 import importlib.util
-from pathlib import Path
 import plistlib
 import struct
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('packaging_checks', Path(__file__).with_name('verify-packaging.py'))
@@ -131,9 +131,8 @@ class PackagingTests(unittest.TestCase):
         def command(*args):
             calls.append(tuple(str(arg) for arg in args))
             return b''
-        with patch.object(checks, 'run', side_effect=command):
-            with self.assertRaisesRegex(ValueError, 'DMG must contain exactly Float.app'):
-                checks.verify_dmg(self.directory / 'test.dmg', '0.2.1', self.directory)
+        with patch.object(checks, 'run', side_effect=command), self.assertRaisesRegex(ValueError, 'DMG must contain exactly Float.app'):
+            checks.verify_dmg(self.directory / 'test.dmg', '0.2.1', self.directory)
         self.assertEqual(calls[-1][:2], ('hdiutil', 'detach'))
         attach = next(call for call in calls if call[:2] == ('hdiutil', 'attach'))
         self.assertIn('-readonly', attach)

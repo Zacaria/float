@@ -67,7 +67,7 @@ test('bootstrap shows the default placeholder with mocked tauri settings', async
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => callback({ payload }));
+      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
     };
   });
 
@@ -129,7 +129,7 @@ test('active-file-changed renders the selected image with mocked tauri', async (
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => callback({ payload }));
+      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
     };
   }, { pixelDataUrl });
 
@@ -194,7 +194,7 @@ test('legacy file-selected payload does not clobber multi-image state', async ({
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => callback({ payload }));
+      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
     };
   }, { pixelDataUrl });
 
@@ -271,7 +271,7 @@ test('settings-changed uses the persisted slideshow interval when slideshow is e
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => callback({ payload }));
+      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -341,7 +341,7 @@ test('active-file-changed renders a missing-file state when the image is gone', 
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => callback({ payload }));
+      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
     };
   });
 
@@ -402,7 +402,7 @@ test('active-file-changed renders a load-failed state when the image payload is 
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => callback({ payload }));
+      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
     };
   });
 
