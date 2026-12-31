@@ -9,14 +9,20 @@ Examples:
 
 Pull requests check titles, every commit message, and code. Include validation notes and screenshots or GIFs for UI changes; reference the relevant OpenSpec change when applicable.
 
+Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
+
 ## Local lint checks
 
 Install the existing Node dependencies with `npm ci --ignore-scripts`, then run:
 
 ```sh
 uvx ruff@0.17.8 check .
-npx --yes @biomejs/biome@2.6.12 lint .
+uvx ruff@0.17.8 format --check .
+npx --yes @biomejs/biome@2.6.12 ci .
+(cd src-tauri && cargo fmt --all -- --check)
 (cd src-tauri && cargo clippy --locked --all-targets -- -D warnings)
 ```
+
+To format locally, run `uvx ruff@0.17.8 format .`, `npx --yes @biomejs/biome@2.6.12 format --write .`, and `(cd src-tauri && cargo fmt --all)`.
 
 Clippy requires the platform dependencies needed to compile Tauri. Optionally run `lefthook install` to check staged files and commit messages at commit time, and all code before pushing.
