@@ -5,11 +5,12 @@
 - Motivation: Users want the pinned window to size itself to the image for optimal view, and to preserve aspect ratio when manually resizing for consistent presentation.
 
 ## Goals
+
 - Add a visible settings UI reachable from the app menu.
 - Fit window to image size when enabled.
 - Lock resize to image aspect ratio when enabled.
 
 ## Non-Goals
+
 - Persisting settings across launches (runtime only for now).
 - Cross-platform settings UI (macOS only for this change).
-

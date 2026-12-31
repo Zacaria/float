@@ -52,7 +52,9 @@ test('opens settings and persists updated preferences with mocked tauri', async 
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
+      (listeners[name] || []).forEach((callback) => {
+        callback({ payload });
+      });
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -90,47 +92,99 @@ test('usage statistics can be disabled', async ({ page }) => {
   await page.addInitScript(() => {
     const calls: any[] = [];
     (window as any).calls = calls;
-    (window as any).__TAURI__ = { core: { invoke: (cmd: string, args: any = {}) => {
-      calls.push({cmd, args});
-      return Promise.resolve(cmd === 'get_settings' ? {usage_stats_enabled: true} : {usage_stats_enabled: false});
-    } }, event: {listen: () => Promise.resolve(() => {})} };
+    (window as any).__TAURI__ = {
+      core: {
+        invoke: (cmd: string, args: any = {}) => {
+          calls.push({ cmd, args });
+          return Promise.resolve(
+            cmd === 'get_settings' ? { usage_stats_enabled: true } : { usage_stats_enabled: false },
+          );
+        },
+      },
+      event: { listen: () => Promise.resolve(() => {}) },
+    };
   });
   await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
   await expect(page.locator('#settingsUsageStats')).toBeChecked();
-  await page.locator('#settingsUsageStats').uncheck({force: true});
-  await expect.poll(() => page.evaluate(() => (window as any).calls)).toContainEqual({cmd:'set_settings', args:{update:{usage_stats_enabled:false}}});
+  await page.locator('#settingsUsageStats').uncheck({ force: true });
+  await expect
+    .poll(() => page.evaluate(() => (window as any).calls))
+    .toContainEqual({ cmd: 'set_settings', args: { update: { usage_stats_enabled: false } } });
 });
 
-test('wait until done toggle persists', async ({page}) => {
+test('wait until done toggle persists', async ({ page }) => {
   await page.addInitScript(() => {
     const calls: any[] = [];
     (window as any).calls = calls;
-    (window as any).__TAURI__ = {core:{invoke:(cmd:string,args:any={}) => {
-      calls.push({cmd,args});
-      return Promise.resolve(cmd === 'get_settings' ? {reminder_require_done:false} : args.update);
-    }},event:{listen:() => Promise.resolve(() => {})}};
+    (window as any).__TAURI__ = {
+      core: {
+        invoke: (cmd: string, args: any = {}) => {
+          calls.push({ cmd, args });
+          return Promise.resolve(
+            cmd === 'get_settings' ? { reminder_require_done: false } : args.update,
+          );
+        },
+      },
+      event: { listen: () => Promise.resolve(() => {}) },
+    };
   });
   await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
   await page.locator('[data-tab-target="reminder"]').click();
-  await page.locator('#settingsReminderRequireDone').check({force:true});
-  await expect.poll(() => page.evaluate(() => (window as any).calls)).toContainEqual({cmd:'set_settings',args:{update:{reminder_require_done:true}}});
+  await page.locator('#settingsReminderRequireDone').check({ force: true });
+  await expect
+    .poll(() => page.evaluate(() => (window as any).calls))
+    .toContainEqual({ cmd: 'set_settings', args: { update: { reminder_require_done: true } } });
 });
 
-test('show for is disabled while wait until done is on', async ({page}) => {
+test('show for is disabled while wait until done is on', async ({ page }) => {
   await page.addInitScript(() => {
-    (window as any).__TAURI__ = {core:{invoke:(cmd:string,args:any={}) => Promise.resolve(cmd === 'get_settings' ? {reminder_folder:'/exercises', reminder_require_done:true, reminder_display_s:60} : args.update)},event:{listen:() => Promise.resolve(() => {})}};
+    (window as any).__TAURI__ = {
+      core: {
+        invoke: (cmd: string, args: any = {}) =>
+          Promise.resolve(
+            cmd === 'get_settings'
+              ? {
+                  reminder_folder: '/exercises',
+                  reminder_require_done: true,
+                  reminder_display_s: 60,
+                }
+              : args.update,
+          ),
+      },
+      event: { listen: () => Promise.resolve(() => {}) },
+    };
   });
   await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
   await page.locator('[data-tab-target="reminder"]').click();
   await expect(page.locator('#settingsReminderDisplay')).toBeDisabled();
-  await expect(page.locator('#settingsReminderDisplayHelp')).toHaveText('Not used: with Wait until done, a reminder stays until you answer it.');
+  await expect(page.locator('#settingsReminderDisplayHelp')).toHaveText(
+    'Not used: with Wait until done, a reminder stays until you answer it.',
+  );
 });
 
-test('reminder settings show folder, persist interval and choose a folder', async ({page}) => {
+test('reminder settings show folder, persist interval and choose a folder', async ({ page }) => {
   await page.addInitScript(() => {
     const calls: any[] = [];
-    const settings = {reminder_folder:'/exercises', reminder_file_count:13, reminder_next_file:'jifa_4.gif', reminder_interval_min:30, reminder_display_s:60};
-    (window as any).__TAURI__ = {core:{invoke:(cmd:string,args:any={}) => { calls.push({cmd,args}); return Promise.resolve(cmd === 'get_settings' || cmd === 'choose_reminder_folder' ? settings : {...settings, ...(args.update || {})}); }}, event:{listen:() => Promise.resolve(() => {})}};
+    const settings = {
+      reminder_folder: '/exercises',
+      reminder_file_count: 13,
+      reminder_next_file: 'jifa_4.gif',
+      reminder_interval_min: 30,
+      reminder_display_s: 60,
+    };
+    (window as any).__TAURI__ = {
+      core: {
+        invoke: (cmd: string, args: any = {}) => {
+          calls.push({ cmd, args });
+          return Promise.resolve(
+            cmd === 'get_settings' || cmd === 'choose_reminder_folder'
+              ? settings
+              : { ...settings, ...(args.update || {}) },
+          );
+        },
+      },
+      event: { listen: () => Promise.resolve(() => {}) },
+    };
     (window as any).calls = calls;
   });
   await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
@@ -140,5 +194,12 @@ test('reminder settings show folder, persist interval and choose a folder', asyn
   await page.locator('#settingsReminderInterval').fill('1');
   await page.locator('#settingsReminderInterval').dispatchEvent('change');
   await page.locator('#settingsReminderChoose').click();
-  await expect.poll(() => page.evaluate(() => (window as any).calls)).toEqual(expect.arrayContaining([{cmd:'set_settings',args:{update:{reminder_interval_min:1}}},{cmd:'choose_reminder_folder',args:{}}]));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).calls))
+    .toEqual(
+      expect.arrayContaining([
+        { cmd: 'set_settings', args: { update: { reminder_interval_min: 1 } } },
+        { cmd: 'choose_reminder_folder', args: {} },
+      ]),
+    );
 });

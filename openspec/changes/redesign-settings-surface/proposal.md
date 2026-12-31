@@ -3,15 +3,18 @@
 The active Tauri app persists viewer settings and exposes some toggles in the native menu, but it does not currently provide the user-facing Settings surface described in OpenSpec. At the same time, the current specs still contain stale references to a persisted auto-fit toggle even though Fit is now manual-only.
 
 This leaves the product with two problems:
+
 - the app feels unfinished because durable preferences have no polished home
 - the current contract is internally inconsistent, which makes implementation and review ambiguous
 
 Recent product feedback sharpens that scope:
+
 - slideshow playback needs explicit timing configuration to feel complete
 - opacity needs to be user-configurable
 - both belong in a dedicated clean configuration panel rather than in scattered runtime affordances
 
 Live app validation adds three corrections:
+
 - Settings cannot live inside the image viewer viewport because they cover the active image and break the product feel.
 - Viewer state must stay isolated per Float window; opening an image in one window must not replace the image in another.
 - Opacity must be real native window transparency, not CSS-only dimming of the viewer content.

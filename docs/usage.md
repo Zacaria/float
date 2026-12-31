@@ -27,12 +27,12 @@ At launch and once a day, Float sends the project name, a random install ID, eve
 
 It also sends one `click` event, with the same fields plus a fixed code and French label, for each of these actions:
 
-| Code | Label | Sent when |
-|---|---|---|
-| `file-opened` | ouvertures de fichiers | You open an image or video (one event per Open, whatever the number of files) |
-| `reminder-started` | rappels activés | Reminder mode starts running, including after a pause |
-| `reminder-done` | rappels terminés | You choose Done on a reminder |
-| `slideshow-started` | diaporamas lancés | You turn the slideshow on |
+| Code                | Label                  | Sent when                                                                     |
+| ------------------- | ---------------------- | ----------------------------------------------------------------------------- |
+| `file-opened`       | ouvertures de fichiers | You open an image or video (one event per Open, whatever the number of files) |
+| `reminder-started`  | rappels activés        | Reminder mode starts running, including after a pause                         |
+| `reminder-done`     | rappels terminés       | You choose Done on a reminder                                                 |
+| `slideshow-started` | diaporamas lancés      | You turn the slideshow on                                                     |
 
 Turn off **Share anonymous usage statistics** in Settings to stop sending.
 

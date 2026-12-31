@@ -4,8 +4,9 @@
 - Summary: Add a new tab in the Settings panel that lists the keyboard shortcuts available in the app for quick reference.
 
 ## Why
+
 Users asked for an in-app place to discover and recall keyboard shortcuts without leaving the app.
 
 ## What Changes
-- Extend the Settings panel to include a "Shortcuts" tab with a read-only list of current shortcuts.
 
+- Extend the Settings panel to include a "Shortcuts" tab with a read-only list of current shortcuts.

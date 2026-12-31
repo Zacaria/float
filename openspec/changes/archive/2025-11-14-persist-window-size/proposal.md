@@ -5,10 +5,11 @@
 - Motivation: Restore working layout between sessions for a smoother workflow.
 
 ## Goals
+
 - Save window size on resize and on app exit.
 - Restore size on startup before loading images.
 - Interoperate with Fit-to-image: when enabled, image fit may override saved size on selection.
 
 ## Non-Goals
-- Position persistence or multi-display placement.
 
+- Position persistence or multi-display placement.

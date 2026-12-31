@@ -3,9 +3,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: Persist last opened file
+
 The application MUST persist the absolute path of the active file—even when chosen from a multi-file selection—and restore it on startup if the file still exists.
 
 #### Scenario: Persist active file from multi-selection
+
 - Given the user selected multiple files in one dialog
 - And the user navigated to a specific file from that selection
 - When the application saves settings or closes

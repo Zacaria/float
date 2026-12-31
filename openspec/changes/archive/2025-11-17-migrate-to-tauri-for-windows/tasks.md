@@ -8,4 +8,3 @@
 8. Validate on macOS & Windows VMs: launch, open file, fit now, persistence
 9. Update README and Justfile targets for Tauri build
 10. Align OpenSpec: validate specs and resolve issues
-

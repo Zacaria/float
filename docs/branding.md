@@ -39,15 +39,15 @@ were inventoried before replacement. The complete path, SHA-256 and PNG
 width/height/bit-depth/color-type inventory for the approved exports is
 [`tests/branding-exports.json`](../tests/branding-exports.json).
 
-| Existing artifacts | Count | Derivation |
-| --- | ---: | --- |
-| `src-tauri/icons/icon_base_1024.png` | 1 | Exact approved source bytes |
-| Desktop PNGs, `icon.ico`, `icon.icns` under `src-tauri/icons/` | 16 | Tauri CLI 2.8.4 default family; `icon.png` is 512×512 |
-| `src-tauri/icons/android/mipmap-*/ic_launcher*.png` | 15 | Same Tauri export, all five density directories |
-| `src-tauri/icons/ios/AppIcon-*.png` | 18 | Same Tauri export with transparent iOS background |
-| `dist/favicon.ico` | 1 | Exact copy of generated native `icon.ico` |
-| `dist/apple-touch-icon.png` | 1 | Tauri custom 180×180 PNG directly from the master |
-| `site/assets/float-icon.png` | 1 | Exact approved source bytes |
+| Existing artifacts                                             | Count | Derivation                                            |
+| -------------------------------------------------------------- | ----: | ----------------------------------------------------- |
+| `src-tauri/icons/icon_base_1024.png`                           |     1 | Exact approved source bytes                           |
+| Desktop PNGs, `icon.ico`, `icon.icns` under `src-tauri/icons/` |    16 | Tauri CLI 2.8.4 default family; `icon.png` is 512×512 |
+| `src-tauri/icons/android/mipmap-*/ic_launcher*.png`            |    15 | Same Tauri export, all five density directories       |
+| `src-tauri/icons/ios/AppIcon-*.png`                            |    18 | Same Tauri export with transparent iOS background     |
+| `dist/favicon.ico`                                             |     1 | Exact copy of generated native `icon.ico`             |
+| `dist/apple-touch-icon.png`                                    |     1 | Tauri custom 180×180 PNG directly from the master     |
+| `site/assets/float-icon.png`                                   |     1 | Exact approved source bytes                           |
 
 Every previously tracked native PNG retains its previous dimensions, including
 Tauri's 49×49 Android hdpi launcher/round outputs. The CLI also creates a
@@ -145,7 +145,6 @@ inventory. Compositing there is for review only and does not alter exported asse
 The `proposals/implementation-verification/` directory retains the initial
 53-file inventory, RED/GREEN logs, final UI log, native compile failure log,
 and reproduction log for parent verification.
-
 
 ## v0.2.1 packaged release regression
 
