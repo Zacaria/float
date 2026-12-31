@@ -629,7 +629,7 @@
           if (currentWindowLabel === 'reminder') {
             document.body.classList.add('reminder-mode');
             // A drag region would swallow the click that dismisses the reminder.
-            document.querySelectorAll('[data-tauri-drag-region]').forEach((el) => el.removeAttribute('data-tauri-drag-region'));
+            document.querySelectorAll('[data-tauri-drag-region]').forEach((el) => { el.removeAttribute('data-tauri-drag-region'); });
             stopSlideshow();
           }
           return currentWindowLabel;

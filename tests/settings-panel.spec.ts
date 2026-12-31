@@ -52,7 +52,7 @@ test('opens settings and persists updated preferences with mocked tauri', async 
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
-      (listeners[name] || []).forEach((callback) => callback({ payload }));
+      (listeners[name] || []).forEach((callback) => { callback({ payload }); });
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

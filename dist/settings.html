@@ -288,7 +288,7 @@
               </div>
               <div class="settings-control">
                 <label class="toggle">
-                  <input id="settingsAspectLock" type="checkbox" />
+                  <input id="settingsAspectLock" type="checkbox" aria-label="Lock aspect ratio" />
                   <span class="toggle-track"></span>
                   <span class="toggle-thumb"></span>
                 </label>
@@ -302,7 +302,7 @@
               </div>
               <div class="settings-control">
                 <label class="toggle">
-                  <input id="settingsClickThrough" type="checkbox" />
+                  <input id="settingsClickThrough" type="checkbox" aria-label="Click-through overlay" />
                   <span class="toggle-track"></span>
                   <span class="toggle-thumb"></span>
                 </label>
@@ -323,13 +323,13 @@
                 </select>
               </div>
             </div>
-            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Share anonymous usage statistics</p><p class="settings-help">At launch, once a day, and when you open a file, turn on reminders, finish one or start a slideshow, Float sends that action, its version, your OS, which features are on and a random install ID. Never file names or paths.</p></div><div class="settings-control"><label class="toggle"><input id="settingsUsageStats" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Share anonymous usage statistics</p><p class="settings-help">At launch, once a day, and when you open a file, turn on reminders, finish one or start a slideshow, Float sends that action, its version, your OS, which features are on and a random install ID. Never file names or paths.</p></div><div class="settings-control"><label class="toggle"><input id="settingsUsageStats" type="checkbox" aria-label="Share anonymous usage statistics"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
           </div>
         </section>
 
         <section id="settingsReminder" class="settings-view" aria-hidden="true">
           <div class="settings-pane">
-            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Reminder mode</p><p class="settings-help">While it is on, Float hides its viewer windows and shows only the next file from this folder, in name order. File › Open brings a viewer back.</p></div><div class="settings-control"><label class="toggle"><input id="settingsReminderEnabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
+            <div class="settings-row"><div class="settings-meta"><p class="settings-label">Reminder mode</p><p class="settings-help">While it is on, Float hides its viewer windows and shows only the next file from this folder, in name order. File › Open brings a viewer back.</p></div><div class="settings-control"><label class="toggle"><input id="settingsReminderEnabled" type="checkbox" aria-label="Reminder mode"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
             <div class="settings-row"><div class="settings-meta"><p class="settings-label">Wait until done</p><p class="settings-help">The reminder stays until you choose Done, Skip or Hide. Hide brings the same file back next time.</p></div><div class="settings-control"><label class="toggle"><input id="settingsReminderRequireDone" type="checkbox" aria-label="Wait until done"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div></div>
             <div class="settings-row"><div class="settings-meta"><p class="settings-label">Folder</p><p class="settings-help" id="settingsReminderFolder">No folder selected</p><p class="settings-help" id="settingsReminderSummary"></p></div><div class="settings-control"><button class="settings-select" id="settingsReminderChoose" type="button">Choose folder…</button></div></div>
             <div class="settings-row"><div class="settings-meta"><p class="settings-label">Every</p><p class="settings-help">Time between reminders.</p></div><div class="settings-control"><input class="settings-select" id="settingsReminderInterval" type="number" min="1" max="240" aria-label="Every"> min</div></div>
@@ -359,7 +359,7 @@
               </div>
               <div class="settings-control">
                 <label class="toggle">
-                  <input id="settingsBlur" type="checkbox" />
+                  <input id="settingsBlur" type="checkbox" aria-label="Native blur" />
                   <span class="toggle-track"></span>
                   <span class="toggle-thumb"></span>
                 </label>

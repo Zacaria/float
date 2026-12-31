@@ -7,4 +7,16 @@ Examples:
 - `feat(viewer): add image rotation`
 - `fix!: change the settings format`
 
-Pull request titles and every commit in the pull request are checked automatically using commitlint's conventional configuration. Include validation notes and screenshots or GIFs for UI changes; reference the relevant OpenSpec change when applicable.
+Pull requests check titles, every commit message, and code. Include validation notes and screenshots or GIFs for UI changes; reference the relevant OpenSpec change when applicable.
+
+## Local lint checks
+
+Install the existing Node dependencies with `npm ci --ignore-scripts`, then run:
+
+```sh
+uvx ruff@0.17.8 check .
+npx --yes @biomejs/biome@2.6.12 lint .
+(cd src-tauri && cargo clippy --locked --all-targets -- -D warnings)
+```
+
+Clippy requires the platform dependencies needed to compile Tauri. Optionally run `lefthook install` to check staged files and commit messages at commit time, and all code before pushing.
