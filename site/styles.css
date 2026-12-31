@@ -15,8 +15,7 @@
   --blue: #79b8ff;
   --shadow: 0 32px 90px rgba(0, 0, 0, 0.46);
   --sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Helvetica,
-    Arial, sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --content: 1180px;
 }
@@ -35,12 +34,7 @@ body {
   min-height: 100vh;
   overflow-x: hidden;
   background:
-    radial-gradient(
-      circle at 50% -18rem,
-      rgba(140, 123, 255, 0.16),
-      transparent 34rem
-    ),
-    var(--bg);
+    radial-gradient(circle at 50% -18rem, rgba(140, 123, 255, 0.16), transparent 34rem), var(--bg);
   color: var(--text);
   font-family: var(--sans);
   font-size: 16px;
@@ -410,17 +404,8 @@ main {
   border: 1px solid var(--line);
   border-radius: 36px;
   background:
-    radial-gradient(
-      circle at 25% 20%,
-      rgba(140, 123, 255, 0.24),
-      transparent 28%
-    ),
-    radial-gradient(
-      circle at 86% 72%,
-      rgba(121, 184, 255, 0.15),
-      transparent 24%
-    ),
-    #0e1015;
+    radial-gradient(circle at 25% 20%, rgba(140, 123, 255, 0.24), transparent 28%),
+    radial-gradient(circle at 86% 72%, rgba(121, 184, 255, 0.15), transparent 24%), #0e1015;
   box-shadow: var(--shadow);
   isolation: isolate;
 }

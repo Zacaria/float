@@ -121,7 +121,6 @@ After the tag build finishes:
 - Confirm empty, missing-file, and failed-load states still read clearly
 - Confirm the GitHub Pages download button resolves to the latest release asset
 
-
 ## Packaged verification
 
 Release builds use `npm exec --yes --package=@tauri-apps/cli@2.8.4 -- tauri build`.

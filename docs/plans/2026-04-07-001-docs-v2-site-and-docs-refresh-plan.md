@@ -1,4 +1,5 @@
 ---
+
 title: docs: Refresh GitHub Pages and repository docs for shipped v2 polish work
 type: docs
 status: active
@@ -107,6 +108,7 @@ flowchart TD
 **Dependencies:** None
 
 **Files:**
+
 - Modify: `README.md`
 - Modify: `site/index.html`
 - Reference only: `dist/settings.html`
@@ -115,6 +117,7 @@ flowchart TD
 - Reference only: `tests/ui-mock.spec.ts`
 
 **Approach:**
+
 - Audit the now-shipped behaviors and collapse them into a concise public story centered on polish, not scope expansion.
 - Decide which features deserve headline treatment versus supporting detail:
   - headline: dedicated settings window, real opacity, slideshow timing + looping, multi-window integrity
@@ -123,16 +126,19 @@ flowchart TD
 - Align wording across the site and README so the same core claims appear in both places.
 
 **Patterns to follow:**
+
 - Current product framing in `site/index.html`
 - Minimal product identity in `docs/brainstorms/2026-04-06-v2-polish-backlog-requirements.md`
 - Shipped settings surface in `dist/settings.html`
 
 **Test scenarios:**
+
 - Content audit: every promoted feature claim on the site or in the README maps back to shipped behavior in `src-tauri/src/main.rs`, `dist/settings.html`, or the current tests.
 - Content audit: blur is not promoted as a primary feature or described without platform nuance.
 - Editorial check: the release still reads as a refinement of Float, not a new product category.
 
 **Verification:**
+
 - No new automated test file is required for this audit unit.
 - The selected public feature set is traceable to current implementation and consistent across the planned edit targets.
 
@@ -145,28 +151,33 @@ flowchart TD
 **Dependencies:** Unit 1
 
 **Files:**
+
 - Modify: `site/index.html`
 - Modify: `site/styles.css`
 - Create or replace as needed: `site/assets/*`
 
 **Approach:**
+
 - Rewrite the hero and feature sections around the shipped product story instead of the older generic utility framing.
 - Add or replace visual assets so the page can show the dedicated settings window or another clearly updated app state, not only floating reference images.
 - Keep download CTAs, release URLs, and install guidance stable while refreshing the descriptive copy around them.
 - Preserve the existing site’s restrained style, but let the content structure breathe enough to show what actually changed in v2.
 
 **Patterns to follow:**
+
 - Existing layout and CTA structure in `site/index.html`
 - Existing design language in `site/styles.css`
 - Current release asset contract in `README.md` and `docs/releasing.md`
 
 **Test scenarios:**
+
 - Happy path: the landing page hero and feature sections mention the new settings window, slideshow control, native opacity, and multi-window safety without overexplaining.
 - Happy path: any new screenshots or assets load correctly and support the claims they accompany.
 - Edge case: download buttons and release links still target the stable GitHub Release assets.
 - Edge case: the refreshed layout remains readable on mobile and desktop widths and does not regress the current site navigation or CTA visibility.
 
 **Verification:**
+
 - No repo test file change is required; verify manually in a browser against the generated `site/` output.
 - Confirm at minimum:
   - hero copy matches shipped behavior
@@ -183,6 +194,7 @@ flowchart TD
 **Dependencies:** Unit 1
 
 **Files:**
+
 - Modify: `README.md`
 - Modify: `docs/releasing.md`
 - Reference only: `docs/solutions/developer-experience/macos-tauri-feedback-loop-2026-04-07.md`
@@ -190,23 +202,27 @@ flowchart TD
 - Reference only: `tests/tauri-driver.spec.ts`
 
 **Approach:**
+
 - Update the README feature list so it reflects the shipped settings window, configurable slideshow timing, looping slideshow, native opacity, multi-window isolation, and polished viewer states.
 - Refresh the testing section so it documents the current split between Playwright/Tauri-driver coverage and the macOS-native `tauri-check-open-target` harness.
 - Update release-checklist language to verify the newly documented behaviors, especially settings, opacity, slideshow timing/looping, and multi-window targeting.
 - Keep install, packaging, and release asset instructions stable unless they truly changed.
 
 **Patterns to follow:**
+
 - Existing section structure in `README.md`
 - Existing checklist structure in `docs/releasing.md`
 - Native-feedback-loop guidance in `docs/solutions/developer-experience/macos-tauri-feedback-loop-2026-04-07.md`
 
 **Test scenarios:**
+
 - Content audit: README commands still match the repo’s actual entrypoints and test commands.
 - Content audit: the testing section distinguishes cross-platform Playwright coverage from the macOS-only native harness.
 - Content audit: the release checklist includes the user-visible v2 polish behaviors that the public site now advertises.
 - Editorial check: developer docs remain concise and operational rather than turning into a narrative changelog.
 
 **Verification:**
+
 - No new automated test file is required for this documentation unit.
 - Manually confirm that every command, path, and asset name mentioned in `README.md` and `docs/releasing.md` exists and matches the repo.
 
@@ -219,12 +235,12 @@ flowchart TD
 
 ## Risks and Mitigations
 
-| Risk | Mitigation |
-| --- | --- |
-| The site copy overclaims behavior that is only partially implemented or platform-dependent. | Trace every promoted claim back to current code and tests before shipping the copy update. |
-| New screenshots quickly drift or fail to match the current UI. | Prefer a small number of high-signal assets and capture from the current app state late in the implementation pass. |
-| README testing guidance becomes confusing by mixing Tauri-driver and the macOS-only native harness. | Separate the two paths explicitly by purpose and platform. |
-| The site refresh changes product tone from “minimal utility” to “feature list.” | Keep the hero and runway copy focused on why the polish matters, not on enumerating every control. |
+| Risk                                                                                                | Mitigation                                                                                                          |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| The site copy overclaims behavior that is only partially implemented or platform-dependent.         | Trace every promoted claim back to current code and tests before shipping the copy update.                          |
+| New screenshots quickly drift or fail to match the current UI.                                      | Prefer a small number of high-signal assets and capture from the current app state late in the implementation pass. |
+| README testing guidance becomes confusing by mixing Tauri-driver and the macOS-only native harness. | Separate the two paths explicitly by purpose and platform.                                                          |
+| The site refresh changes product tone from “minimal utility” to “feature list.”                     | Keep the hero and runway copy focused on why the polish matters, not on enumerating every control.                  |
 
 ## Sequencing
 

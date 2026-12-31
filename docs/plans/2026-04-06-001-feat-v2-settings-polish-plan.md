@@ -1,4 +1,5 @@
 ---
+
 title: feat: Redesign the Tauri settings surface
 type: feat
 status: active
@@ -19,11 +20,13 @@ The v2 backlog identifies settings presentation as the first polish track becaus
 This plan focuses on restoring a real settings experience inside the active Tauri shell without widening scope into a broader feature release. The work should make settings feel deliberately designed, resolve contradictions between current specs and current behavior, and keep the app’s small-product identity intact.
 
 Live backlog feedback sharpened the product requirement in three ways:
+
 - the app needs a dedicated clean configuration panel rather than a loose collection of toggles
 - slideshow playback is not complete unless timing is configurable
 - opacity must be exposed as a first-class user setting
 
 Live app validation then invalidated one of the original implementation decisions:
+
 - settings cannot live inside the current viewer viewport because they cover the image and break the product feel
 - multi-window viewer state is not isolated tightly enough
 - the current opacity implementation is only CSS dimming, not true native transparency
@@ -99,7 +102,7 @@ Live app validation then invalidated one of the original implementation decision
 
 ## High-Level Technical Design
 
-> *This illustrates the intended approach and is directional guidance for review, not implementation specification. The implementing agent should treat it as context, not code to reproduce.*
+> _This illustrates the intended approach and is directional guidance for review, not implementation specification. The implementing agent should treat it as context, not code to reproduce._
 
 ```mermaid
 flowchart LR
@@ -124,6 +127,7 @@ flowchart LR
 **Dependencies:** None
 
 **Files:**
+
 - Create: `openspec/changes/redesign-settings-surface/proposal.md`
 - Create: `openspec/changes/redesign-settings-surface/tasks.md`
 - Create: `openspec/changes/redesign-settings-surface/specs/settings-panel/spec.md`
@@ -132,20 +136,24 @@ flowchart LR
 - Create: `openspec/changes/redesign-settings-surface/specs/fit-window/spec.md`
 
 **Approach:**
+
 - Start by codifying the intended Tauri settings surface and explicitly removing stale references to a persisted fit toggle.
 - Re-home appearance requirements into a dedicated `window-appearance` delta so settings layout and window rendering concerns are not conflated.
 - Clarify which values are durable preferences versus runtime-only state so later UI work does not silently encode product decisions.
 
 **Patterns to follow:**
+
 - `openspec/specs/settings-panel/spec.md`
 - `openspec/specs/settings-persistence/spec.md`
 - `openspec/specs/fit-window/spec.md`
 - `openspec/changes/archive/2025-11-17-add-settings-modal-appearance-controls/design.md`
 
 **Test scenarios:**
+
 - Test expectation: none -- this unit defines and validates the contract rather than changing runtime behavior.
 
 **Verification:**
+
 - `openspec validate redesign-settings-surface --strict` passes.
 - The resulting deltas no longer conflict with the active manual-fit behavior or with the intended Tauri settings surface.
 
@@ -158,12 +166,14 @@ flowchart LR
 **Dependencies:** Unit 1
 
 **Files:**
+
 - Modify: `src-tauri/src/main.rs`
 - Create or modify: dedicated settings window UI assets under `dist/` or adjacent files
 - Modify: `tests/settings-panel.spec.ts`
 - Modify: `tests/tauri-driver.spec.ts`
 
 **Approach:**
+
 - Add a native `Settings…` menu item and shortcut handler that opens or focuses a dedicated settings window.
 - Move the current settings UI out of the viewer webview so configuration no longer competes with the image viewport.
 - Hydrate the settings window from persisted preferences and ensure closing it never disturbs active file viewing.
@@ -171,17 +181,20 @@ flowchart LR
 - Keep the settings window lightweight and native-feeling even if its content remains webview-rendered.
 
 **Patterns to follow:**
+
 - `src-tauri/src/main.rs` window creation, menu, and focused-window wiring
 - existing settings labels and grouping in `dist/index.html` as content reference only
 - `tests/tauri-driver.spec.ts` as the place to assert separate-window behavior
 
 **Test scenarios:**
+
 - Happy path: opening Settings from a menu-triggered event opens or focuses a separate settings window on the General tab with current persisted values.
 - Happy path: switching to the Shortcuts tab shows active shortcut labels using platform conventions.
 - Edge case: opening Settings with no selected file still succeeds and does not disturb the placeholder state in any viewer window.
 - Integration: closing Settings returns focus to the existing viewer without resetting current file state or runtime chrome state.
 
 **Verification:**
+
 - A user can open Settings from the app menu / shortcut in the active Tauri app.
 - The settings window renders both tabs and shows current settings values without blocking the main file-viewing flow.
 - End-to-end coverage proves that Settings is separate from the viewer viewport.
@@ -195,12 +208,14 @@ flowchart LR
 **Dependencies:** Unit 2
 
 **Files:**
+
 - Modify: `src-tauri/src/main.rs`
 - Modify: `dist/index.html`
 - Modify: `tests/settings-panel.spec.ts`
 - Modify: `tests/tauri-driver.spec.ts`
 
 **Approach:**
+
 - Extend `PersistedState` and `SettingsUpdate` only for values that should survive restart, including appearance settings if they are implemented.
 - Keep manual Fit as an action in the View menu and out of the settings model.
 - Mirror durable settings in both menu state and settings-window state so there is no disagreement between the native menu and the settings surface.
@@ -210,10 +225,12 @@ flowchart LR
 - Clamp invalid persisted values defensively on load to avoid broken windows or invisible UI after migration.
 
 **Patterns to follow:**
+
 - `src-tauri/src/main.rs` existing `PersistedState`, `get_settings`, and `set_settings` patterns
 - `openspec/changes/archive/2025-11-17-add-settings-modal-appearance-controls/design.md`
 
 **Test scenarios:**
+
 - Happy path: changing a durable setting in the settings window persists it and rehydrates the same value after relaunch.
 - Happy path: menu toggle state and settings-window state remain synchronized for shared settings such as aspect lock and click-through.
 - Happy path: changing opacity reveals content behind the Float window instead of only dimming the app UI.
@@ -223,6 +240,7 @@ flowchart LR
 - Integration: manual Fit remains available from the View menu and is not reintroduced as a persisted settings toggle.
 
 **Verification:**
+
 - Durable preferences survive restart with migration-safe defaults.
 - Shared settings have one source of truth across menu, settings window, and startup application logic.
 - Viewer session state remains isolated per window.
@@ -238,12 +256,14 @@ flowchart LR
 **Dependencies:** Unit 3
 
 **Files:**
+
 - Modify: `dist/index.html`
 - Modify: `tests/settings-panel.spec.ts`
 - Modify: `tests/ui-mock.spec.ts`
 - Modify: `README.md`
 
 **Approach:**
+
 - Use restrained grouping, spacing, labels, and helper text to make the settings surface clearly more polished without feeling heavyweight.
 - Make slideshow timing and opacity visually legible as core controls inside the dedicated configuration panel.
 - Keep visual language aligned with Float’s minimal dark viewer rather than introducing an unrelated design system.
@@ -251,16 +271,19 @@ flowchart LR
 - Document the now-user-visible settings entrypoint and any user-facing appearance controls in the README once the contract is real.
 
 **Patterns to follow:**
+
 - Existing minimal styling patterns in `dist/index.html`
 - The v2 backlog brief in `docs/brainstorms/2026-04-06-v2-polish-backlog-requirements.md`
 
 **Test scenarios:**
+
 - Happy path: the General tab reads as clearly grouped and legible in the dedicated settings window.
 - Happy path: helper text and labels explain settings without requiring menu knowledge.
 - Edge case: disabled or unavailable controls still render in a coherent, non-broken state.
 - Integration: existing viewer bootstrap behavior in `tests/ui-mock.spec.ts` still passes once the inline settings modal is removed from the viewer.
 
 **Verification:**
+
 - The settings surface feels visually deliberate while remaining small and uncluttered.
 - Existing frontend smoke coverage still passes after the modal and styling changes.
 - README accurately reflects the new settings entrypoint and visible configuration surface.
@@ -276,12 +299,12 @@ flowchart LR
 
 ## Risks & Dependencies
 
-| Risk | Mitigation |
-|------|------------|
-| Prior settings-modal work was rolled back after breaking the main app flow. | Land the contract first, then add the modal shell in the existing webview with focused regression coverage before extending appearance behavior. |
-| Blur / appearance APIs may diverge between macOS and Windows. | Capability-gate appearance controls, keep unsupported behavior non-fatal, and preserve the rest of the settings experience even when blur is unavailable. |
-| Spec drift around manual Fit and stale settings references can produce a polished UI with the wrong product contract. | Reconcile OpenSpec first and treat stale fit-toggle references as blockers for UI work. |
-| Persistence changes can corrupt or invalidate existing `settings.json` files. | Use additive schema changes with safe defaults and clamp invalid values on load and write. |
+| Risk                                                                                                                  | Mitigation                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prior settings-modal work was rolled back after breaking the main app flow.                                           | Land the contract first, then add the modal shell in the existing webview with focused regression coverage before extending appearance behavior.          |
+| Blur / appearance APIs may diverge between macOS and Windows.                                                         | Capability-gate appearance controls, keep unsupported behavior non-fatal, and preserve the rest of the settings experience even when blur is unavailable. |
+| Spec drift around manual Fit and stale settings references can produce a polished UI with the wrong product contract. | Reconcile OpenSpec first and treat stale fit-toggle references as blockers for UI work.                                                                   |
+| Persistence changes can corrupt or invalidate existing `settings.json` files.                                         | Use additive schema changes with safe defaults and clamp invalid values on load and write.                                                                |
 
 ## Documentation / Operational Notes
 
