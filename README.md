@@ -82,6 +82,12 @@ npm run test:ui   # mocked frontend tests
 
 Prerequisites, tests, native verification, packaging and contributing rules are in [docs/development.md](docs/development.md); the release flow is in [docs/releasing.md](docs/releasing.md).
 
+## Contributors
+
+<a href="https://github.com/Zacaria/float/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Zacaria/float" alt="Contributors to float">
+</a>
+
 ## License
 
 Float is available under either the [Apache License 2.0](LICENSE-APACHE) or the [MIT License](LICENSE-MIT), at your option.
