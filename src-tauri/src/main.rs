@@ -645,6 +645,23 @@ fn emit_active_file(window: &WebviewWindow, payload: ActiveFilePayload) {
     );
 }
 
+fn aspect_ratio_from_dimensions(dimensions: Option<(u32, u32)>) -> Option<f64> {
+    let (width, height) = dimensions?;
+    (height > 0).then(|| width as f64 / height as f64)
+}
+
+fn update_aspect_ratio(
+    aspect_ratios: &mut HashMap<String, f64>,
+    label: &str,
+    dimensions: Option<(u32, u32)>,
+) {
+    if let Some(ratio) = aspect_ratio_from_dimensions(dimensions) {
+        aspect_ratios.insert(label.to_string(), ratio);
+    } else {
+        aspect_ratios.remove(label);
+    }
+}
+
 fn apply_active_file(
     app: &AppHandle,
     window: &WebviewWindow,
@@ -662,16 +679,15 @@ fn apply_active_file(
         let _ = window.set_title(&format!("Float — {}", name));
     }
 
-    // Cache aspect ratio per window
-    if let Ok((w, h)) = image::image_dimensions(&path) {
-        if h > 0 {
-            if let Some(state) = app.try_state::<AppState>() {
-                state
-                    .aspect_ratio
-                    .lock()
-                    .insert(window.label().to_string(), w as f64 / h as f64);
-            }
-        }
+    // Cache aspect ratio per window when dimensions are available.
+    // Clear stale values for formats that image_dimensions cannot decode, such
+    // as video files and images without an enabled decoder.
+    if let Some(state) = app.try_state::<AppState>() {
+        update_aspect_ratio(
+            &mut state.aspect_ratio.lock(),
+            window.label(),
+            image::image_dimensions(&path).ok(),
+        );
     }
 
     // Persist viewer size without treating the active file as shared settings state.
@@ -1862,7 +1878,24 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{aspect_locked_size, wrapped_selection_index};
+    use std::collections::HashMap;
+
+    use super::{
+        aspect_locked_size, aspect_ratio_from_dimensions, update_aspect_ratio,
+        wrapped_selection_index,
+    };
+
+    #[test]
+    fn unavailable_dimensions_clear_cached_aspect_ratio() {
+        let mut ratios = HashMap::from([(String::from("viewer"), 4.0 / 3.0)]);
+
+        update_aspect_ratio(&mut ratios, "viewer", Some((640, 480)));
+        assert_eq!(ratios.get("viewer"), Some(&(4.0 / 3.0)));
+
+        update_aspect_ratio(&mut ratios, "viewer", None);
+        assert!(!ratios.contains_key("viewer"));
+        assert_eq!(aspect_ratio_from_dimensions(Some((640, 0))), None);
+    }
 
     #[test]
     fn aspect_lock_corrects_height_and_keeps_width() {
