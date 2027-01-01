@@ -49,6 +49,7 @@
       }
 
       [hidden] {
+        /* biome-ignore lint/complexity/noImportantStyles: hidden must beat class rules that set display (img, .controls) */
         display: none !important;
       }
 
@@ -94,13 +95,7 @@
         display: block;
       }
 
-      .image-container:not(.placeholder) .placeholder-card {
-        display: none;
-      }
-
       .image-container video:not([hidden]) { display: block; }
-      body.reminder-mode .hud, body.reminder-mode .controls, body.reminder-mode .placeholder-card { display: none !important; }
-      body.reminder-mode .viewer-frame { background: transparent; border: 0; box-shadow: none; }
       .reminder-actions { display: none; position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); gap: 8px; padding: 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.8); }
       body.reminder-mode.require-done .reminder-actions { display: flex; }
       .reminder-actions button { color: white; font-size: 13px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); border-radius: 999px; padding: 8px 12px; cursor: pointer; }
@@ -247,14 +242,21 @@
         transition: opacity 0.2s ease;
       }
 
+      .hud {
+        pointer-events: none;
+      }
+
+      body.reminder-mode .hud, body.reminder-mode .controls, body.reminder-mode .placeholder-card { display: none; }
+      body.reminder-mode .viewer-frame { background: transparent; border: 0; box-shadow: none; }
+
+      .image-container:not(.placeholder) .placeholder-card {
+        display: none;
+      }
+
       .viewer-frame.chrome-visible .hud,
       .viewer-frame.chrome-visible .controls {
         opacity: 1;
         pointer-events: auto;
-      }
-
-      .hud {
-        pointer-events: none;
       }
 
     </style>
@@ -308,7 +310,6 @@
       };
       const convertFileSrc = tauri?.core?.convertFileSrc || tauri.convertFileSrc;
 
-      const rootEl = document.getElementById('appRoot');
       const viewerFrameEl = document.getElementById('viewerFrame');
       const imageContainer = document.getElementById('imageContainer');
       const imageEl = document.getElementById('image');

@@ -5,8 +5,8 @@ for (const pending of [true, false]) {
   test(`usage notice pending=${pending}`, async ({ page }) => {
     await page.addInitScript((pending) => {
       const calls: string[] = [];
-      (window as any).calls = calls;
-      (window as any).__TAURI__ = {
+      window.calls = calls;
+      window.__TAURI__ = {
         core: {
           invoke: (cmd: string) => {
             calls.push(cmd);
@@ -27,15 +27,13 @@ for (const pending of [true, false]) {
       await expect(page.locator('#usageNotice')).toBeVisible();
       await expect
         .poll(() =>
-          page.evaluate(
-            () => (window as any).calls.filter((c: string) => c === 'ack_usage_notice').length,
-          ),
+          page.evaluate(() => window.calls.filter((c) => c === 'ack_usage_notice').length),
         )
         .toBe(1);
     } else {
       await expect(page.locator('#usageNotice')).toBeHidden();
-      await expect.poll(() => page.evaluate(() => (window as any).calls)).toContain('get_settings');
-      expect(await page.evaluate(() => (window as any).calls)).not.toContain('ack_usage_notice');
+      await expect.poll(() => page.evaluate(() => window.calls)).toContain('get_settings');
+      expect(await page.evaluate(() => window.calls)).not.toContain('ack_usage_notice');
     }
   });
 }
@@ -47,11 +45,9 @@ test('bootstrap shows the default placeholder with mocked tauri settings', async
     const listeners: Record<string, Array<(event: { payload?: unknown }) => void>> = {};
 
     // Minimal __TAURI__ v2 mock to satisfy frontend bootstrap and image fallback calls.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__TAURI__ = {
+    window.__TAURI__ = {
       core: {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        invoke: (cmd: string, _args: any = {}) => {
+        invoke: (cmd: string, _args: InvokeArgs = {}) => {
           if (cmd === 'current_window_label') {
             return Promise.resolve('main');
           }
@@ -82,8 +78,7 @@ test('bootstrap shows the default placeholder with mocked tauri settings', async
       },
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
+    window.__dispatchTauri = (name: string, payload?: unknown) => {
       (listeners[name] || []).forEach((callback) => {
         callback({ payload });
       });
@@ -109,11 +104,9 @@ test('active-file-changed renders the selected image with mocked tauri', async (
     ({ pixelDataUrl }) => {
       const listeners: Record<string, Array<(event: { payload?: unknown }) => void>> = {};
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__TAURI__ = {
+      window.__TAURI__ = {
         core: {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          invoke: (cmd: string, _args: any = {}) => {
+          invoke: (cmd: string, _args: InvokeArgs = {}) => {
             if (cmd === 'current_window_label') {
               return Promise.resolve('main');
             }
@@ -147,8 +140,7 @@ test('active-file-changed renders the selected image with mocked tauri', async (
         },
       };
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
+      window.__dispatchTauri = (name: string, payload?: unknown) => {
         (listeners[name] || []).forEach((callback) => {
           callback({ payload });
         });
@@ -159,8 +151,7 @@ test('active-file-changed renders the selected image with mocked tauri', async (
 
   await page.goto(`file://${distPath}`);
   await page.evaluate((mockPath) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri('active-file-changed:main', {
+    window.__dispatchTauri('active-file-changed:main', {
       path: mockPath,
       index: 0,
       total: 1,
@@ -183,11 +174,9 @@ test('legacy file-selected payload does not clobber multi-image state', async ({
     ({ pixelDataUrl }) => {
       const listeners: Record<string, Array<(event: { payload?: unknown }) => void>> = {};
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__TAURI__ = {
+      window.__TAURI__ = {
         core: {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          invoke: (cmd: string, _args: any = {}) => {
+          invoke: (cmd: string, _args: InvokeArgs = {}) => {
             if (cmd === 'current_window_label') {
               return Promise.resolve('main');
             }
@@ -221,8 +210,7 @@ test('legacy file-selected payload does not clobber multi-image state', async ({
         },
       };
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
+      window.__dispatchTauri = (name: string, payload?: unknown) => {
         (listeners[name] || []).forEach((callback) => {
           callback({ payload });
         });
@@ -233,14 +221,12 @@ test('legacy file-selected payload does not clobber multi-image state', async ({
 
   await page.goto(`file://${distPath}`);
   await page.evaluate((mockPath) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri('active-file-changed:main', {
+    window.__dispatchTauri('active-file-changed:main', {
       path: mockPath,
       index: 0,
       total: 2,
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri('file-selected:main', { path: mockPath });
+    window.__dispatchTauri('file-selected:main', { path: mockPath });
   }, mockPath);
 
   await expect(page.locator('#status')).toHaveText('File 1 of 2');
@@ -262,8 +248,7 @@ test('settings-changed uses the persisted slideshow interval when slideshow is e
       const scheduledIntervals: number[] = [];
 
       const originalClearInterval = window.clearInterval.bind(window);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      window.setInterval = ((handler: TimerHandler, timeout?: number, ...args: any[]) => {
+      window.setInterval = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
         scheduledIntervals.push(Number(timeout) || 0);
         return window.setTimeout(handler, timeout, ...args);
       }) as typeof window.setInterval;
@@ -271,11 +256,9 @@ test('settings-changed uses the persisted slideshow interval when slideshow is e
         originalClearInterval(id);
       }) as typeof window.clearInterval;
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__TAURI__ = {
+      window.__TAURI__ = {
         core: {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          invoke: (cmd: string, _args: any = {}) => {
+          invoke: (cmd: string, _args: InvokeArgs = {}) => {
             if (cmd === 'current_window_label') {
               return Promise.resolve('main');
             }
@@ -309,29 +292,25 @@ test('settings-changed uses the persisted slideshow interval when slideshow is e
         },
       };
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
+      window.__dispatchTauri = (name: string, payload?: unknown) => {
         (listeners[name] || []).forEach((callback) => {
           callback({ payload });
         });
       };
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__getScheduledIntervals = () => scheduledIntervals;
+      window.__getScheduledIntervals = () => scheduledIntervals;
     },
     { pixelDataUrl },
   );
 
   await page.goto(`file://${distPath}`);
   await page.evaluate((mockPath) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri('active-file-changed:main', {
+    window.__dispatchTauri('active-file-changed:main', {
       path: mockPath,
       index: 0,
       total: 2,
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri('settings-changed', {
+    window.__dispatchTauri('settings-changed', {
       slideshow_enabled: true,
       slideshow_interval_ms: 10000,
     });
@@ -341,8 +320,7 @@ test('settings-changed uses the persisted slideshow interval when slideshow is e
   await expect(page.locator('#slideshowBtn')).toHaveText('Slideshow: On');
 
   const scheduledIntervals = await page.evaluate(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (window as any).__getScheduledIntervals();
+    return window.__getScheduledIntervals();
   });
 
   expect(scheduledIntervals).toContain(10000);
@@ -357,11 +335,9 @@ test('active-file-changed renders a missing-file state when the image is gone', 
   await page.addInitScript(() => {
     const listeners: Record<string, Array<(event: { payload?: unknown }) => void>> = {};
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__TAURI__ = {
+    window.__TAURI__ = {
       core: {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        invoke: (cmd: string, _args: any = {}) => {
+        invoke: (cmd: string, _args: InvokeArgs = {}) => {
           if (cmd === 'current_window_label') {
             return Promise.resolve('main');
           }
@@ -392,8 +368,7 @@ test('active-file-changed renders a missing-file state when the image is gone', 
       },
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
+    window.__dispatchTauri = (name: string, payload?: unknown) => {
       (listeners[name] || []).forEach((callback) => {
         callback({ payload });
       });
@@ -402,8 +377,7 @@ test('active-file-changed renders a missing-file state when the image is gone', 
 
   await page.goto(`file://${distPath}`);
   await page.evaluate((missingPath) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri('active-file-changed:main', {
+    window.__dispatchTauri('active-file-changed:main', {
       path: missingPath,
       index: 0,
       total: 1,
@@ -426,11 +400,9 @@ test('active-file-changed renders a load-failed state when the image payload is 
   await page.addInitScript(() => {
     const listeners: Record<string, Array<(event: { payload?: unknown }) => void>> = {};
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__TAURI__ = {
+    window.__TAURI__ = {
       core: {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        invoke: (cmd: string, _args: any = {}) => {
+        invoke: (cmd: string, _args: InvokeArgs = {}) => {
           if (cmd === 'current_window_label') {
             return Promise.resolve('main');
           }
@@ -461,8 +433,7 @@ test('active-file-changed renders a load-failed state when the image payload is 
       },
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
+    window.__dispatchTauri = (name: string, payload?: unknown) => {
       (listeners[name] || []).forEach((callback) => {
         callback({ payload });
       });
@@ -471,8 +442,7 @@ test('active-file-changed renders a load-failed state when the image payload is 
 
   await page.goto(`file://${distPath}`);
   await page.evaluate((brokenPath) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri('active-file-changed:main', {
+    window.__dispatchTauri('active-file-changed:main', {
       path: brokenPath,
       index: 0,
       total: 1,
@@ -488,11 +458,11 @@ test('active-file-changed renders a load-failed state when the image payload is 
 
 test('wait-until-done reminder actions do not dismiss on media click', async ({ page }) => {
   await page.addInitScript(() => {
-    const calls: any[] = [];
-    (window as any).calls = calls;
-    (window as any).__TAURI__ = {
+    const calls: Invocation[] = [];
+    window.calls = calls;
+    window.__TAURI__ = {
       core: {
-        invoke: (cmd: string, args: any = {}) => {
+        invoke: (cmd: string, args: InvokeArgs = {}) => {
           calls.push({ cmd, args });
           return Promise.resolve(
             cmd === 'current_window_label'
@@ -510,13 +480,13 @@ test('wait-until-done reminder actions do not dismiss on media click', async ({ 
   for (const id of ['reminderDone', 'reminderSkip', 'reminderHide'])
     await expect(page.locator(`#${id}`)).toBeVisible();
   await page.locator('body').click({ position: { x: 5, y: 5 } });
-  expect(await page.evaluate(() => (window as any).calls)).not.toContainEqual(
+  expect(await page.evaluate(() => window.calls)).not.toContainEqual(
     expect.objectContaining({ cmd: 'dismiss_reminder' }),
   );
   await page.locator('#reminderDone').click();
   await page.keyboard.press('Escape');
   await expect
-    .poll(() => page.evaluate(() => (window as any).calls))
+    .poll(() => page.evaluate(() => window.calls))
     .toEqual(
       expect.arrayContaining([
         { cmd: 'reminder_action', args: { action: 'done' } },
@@ -527,9 +497,9 @@ test('wait-until-done reminder actions do not dismiss on media click', async ({ 
 
 test('reminder media renders video and dismisses on click', async ({ page }) => {
   await page.addInitScript(() => {
-    const listeners: Record<string, (event: any) => void> = {};
+    const listeners: Record<string, (event: TauriEvent) => void> = {};
     const calls: string[] = [];
-    (window as any).__TAURI__ = {
+    window.__TAURI__ = {
       core: {
         invoke: (cmd: string) => {
           calls.push(cmd);
@@ -538,14 +508,14 @@ test('reminder media renders video and dismisses on click', async ({ page }) => 
         convertFileSrc: () => 'data:video/mp4;base64,AAAA',
       },
       event: {
-        listen: (name: string, callback: any) => {
+        listen: (name: string, callback: (event: TauriEvent) => void) => {
           listeners[name] = callback;
           return Promise.resolve(() => {});
         },
       },
     };
-    (window as any).send = (name: string, payload: any) => listeners[name]?.({ payload });
-    (window as any).calls = calls;
+    window.send = (name: string, payload: unknown) => listeners[name]?.({ payload });
+    window.calls = calls;
   });
   await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'index.html')}`);
   await expect(page.locator('body')).toHaveClass(/reminder-mode/);
@@ -554,7 +524,7 @@ test('reminder media renders video and dismisses on click', async ({ page }) => 
     await expect(page.locator(`#${id}`)).toBeHidden();
   await expect(page.locator('[data-tauri-drag-region]')).toHaveCount(0);
   await page.evaluate(() =>
-    (window as any).send('active-file-changed:reminder', {
+    window.send('active-file-changed:reminder', {
       path: '/exercise.mp4',
       index: 0,
       total: 1,
@@ -563,10 +533,10 @@ test('reminder media renders video and dismisses on click', async ({ page }) => 
   await expect(page.locator('#video')).toBeVisible();
   await expect(page.locator('#video')).toHaveAttribute('src', /.+/);
   await expect(page.locator('#image')).toBeHidden();
-  await page.evaluate(() => (window as any).send('reminder-hidden', null));
+  await page.evaluate(() => window.send('reminder-hidden', null));
   await expect(page.locator('#video')).not.toHaveAttribute('src');
   await page.evaluate(() =>
-    (window as any).send('active-file-changed:reminder', {
+    window.send('active-file-changed:reminder', {
       path: '/exercise.webm',
       index: 0,
       total: 1,
@@ -575,5 +545,5 @@ test('reminder media renders video and dismisses on click', async ({ page }) => 
   await expect(page.locator('#video')).toBeVisible();
   await expect(page.locator('#video')).toHaveAttribute('src', /.+/);
   await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await expect.poll(() => page.evaluate(() => (window as any).calls)).toContain('dismiss_reminder');
+  await expect.poll(() => page.evaluate(() => window.calls)).toContain('dismiss_reminder');
 });

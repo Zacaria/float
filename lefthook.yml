@@ -12,19 +12,40 @@ pre-commit:
     - name: biome
       glob: "*.{js,mjs,cjs,jsx,ts,tsx,css,html,svg,json}"
       stage_fixed: true
-      run: npx --yes @biomejs/biome@2.6.12 format --write --no-errors-on-unmatched {staged_files} && npx --yes @biomejs/biome@2.6.12 lint --no-errors-on-unmatched {staged_files}
+      run: npx --yes @biomejs/biome@2.6.12 format --write --no-errors-on-unmatched {staged_files} && npx --yes @biomejs/biome@2.6.12 lint --error-on-warnings --no-errors-on-unmatched {staged_files}
+    - name: tsc
+      glob: "{*.ts,tsconfig.json,package.json,package-lock.json}"
+      run: npx --no-install tsc --noEmit
+    - name: actionlint
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: uvx --from actionlint-py==1.7.12.25 actionlint
+    - name: cargo
+      glob: "{*.rs,*Cargo.toml,*Cargo.lock}"
+      group:
+        jobs:
+          - run: cargo fmt --all -- --check
+          - run: cargo clippy --locked --all-targets --target x86_64-apple-darwin -- -D warnings
+          - run: cargo fmt --all -- --check
+            root: src-tauri/
+          - run: cargo clippy --locked --all-targets -- -D warnings
+            root: src-tauri/
 pre-push:
   parallel: true
   jobs:
     - name: ruff
       run: uvx ruff@0.17.8 check . && uvx ruff@0.17.8 format --check .
     - name: biome
-      run: npx --yes @biomejs/biome@2.6.12 ci .
-    - name: rustfmt
-      root: src-tauri/
-      run: cargo fmt --all -- --check
-    - name: clippy
-      root: src-tauri/
-      only:
-        - run: cargo check --locked --all-targets --quiet
-      run: cargo clippy --locked --all-targets -- -D warnings
+      run: npx --yes @biomejs/biome@2.6.12 ci --error-on-warnings .
+    - name: tsc
+      run: npx --no-install tsc --noEmit
+    - name: actionlint
+      run: uvx --from actionlint-py==1.7.12.25 actionlint
+    - name: cargo
+      group:
+        jobs:
+          - run: cargo fmt --all -- --check
+          - run: cargo clippy --locked --all-targets --target x86_64-apple-darwin -- -D warnings
+          - run: cargo fmt --all -- --check
+            root: src-tauri/
+          - run: cargo clippy --locked --all-targets -- -D warnings
+            root: src-tauri/

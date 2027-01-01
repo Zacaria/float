@@ -33,7 +33,7 @@ test('legacy bundle uses canonical approved ICNS', () => {
 test('both release runners verify final artifacts before upload and publication', () => {
   const workflow = read('.github/workflows/release-bundles.yml');
   for (const platform of ['macos', 'windows']) {
-    const job = workflow.split(`  build-${platform}-public:`)[1].split(/\n  [a-z]+[\w-]*:/)[0];
+    const job = workflow.split(`  build-${platform}-public:`)[1].split(/\n {2}[a-z]+[\w-]*:/)[0];
     assert.match(job, /npm run test:branding/);
     assert.match(job, /npm run test:release/);
     assert.match(job, /npm exec --yes --package=@tauri-apps\/cli@2\.8\.4 -- tauri build/);
@@ -45,9 +45,9 @@ test('both release runners verify final artifacts before upload and publication'
     assert.match(job, /name: float-.*-verification/);
   }
   assert.doesNotMatch(workflow, /cargo install tauri-cli|continue-on-error/);
-  assert.match(workflow, /permissions:\n  contents: read/);
-  assert.match(workflow, /needs:\n      - build-macos-public\n      - build-windows-public/);
-  assert.match(workflow, /release:\n[\s\S]*permissions:\n      contents: write/);
+  assert.match(workflow, /permissions:\n {2}contents: read/);
+  assert.match(workflow, /needs:\n {6}- build-macos-public\n {6}- build-windows-public/);
+  assert.match(workflow, /release:\n[\s\S]*permissions:\n {6}contents: write/);
 });
 
 test('NSIS installer and uninstaller both use approved ICO', () => {
