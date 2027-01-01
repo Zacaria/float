@@ -1401,32 +1401,19 @@ async fn choose_reminder_folder(app: AppHandle) -> Result<SettingsPayload, Strin
 }
 
 fn pick_files(app: &AppHandle, parent: Option<&WebviewWindow>) -> Vec<String> {
-    let make_picker = || {
-        if let Some(win) = parent {
-            app.dialog().file().set_parent(win)
-        } else {
-            app.dialog().file()
-        }
+    let picker = if let Some(win) = parent {
+        app.dialog().file().set_parent(win)
+    } else {
+        app.dialog().file()
     };
 
     let mut paths = Vec::new();
-    if let Some(files) = make_picker().blocking_pick_files() {
+    if let Some(files) = picker.blocking_pick_files() {
         for file in files {
             if let Ok(path) = file.into_path() {
                 let path_str = path.to_string_lossy().to_string();
                 if is_image_path(&path_str) {
                     paths.push(path_str);
-                }
-            }
-        }
-    }
-
-    if paths.is_empty() {
-        if let Some(file) = make_picker().blocking_pick_file() {
-            if let Ok(path) = file.into_path() {
-                let path_str = path.to_string_lossy().to_string();
-                if is_image_path(&path_str) {
-                    return vec![path_str];
                 }
             }
         }
