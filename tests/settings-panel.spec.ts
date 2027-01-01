@@ -6,7 +6,7 @@ test('opens settings and persists updated preferences with mocked tauri', async 
 
   await page.addInitScript(() => {
     const listeners: Record<string, Array<(event: { payload?: unknown }) => void>> = {};
-    const invocations: Array<{ cmd: string; args: any }> = [];
+    const invocations: Array<{ cmd: string; args: InvokeArgs }> = [];
     let currentSettings = {
       aspect_lock: false,
       click_through: false,
@@ -17,10 +17,9 @@ test('opens settings and persists updated preferences with mocked tauri', async 
       blur_supported: false,
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__TAURI__ = {
+    window.__TAURI__ = {
       core: {
-        invoke: (cmd: string, args: any = {}) => {
+        invoke: (cmd: string, args: InvokeArgs = {}) => {
           invocations.push({ cmd, args });
           if (cmd === 'current_window_label') {
             return Promise.resolve('settings');
@@ -50,15 +49,13 @@ test('opens settings and persists updated preferences with mocked tauri', async 
       },
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__dispatchTauri = (name: string, payload?: unknown) => {
+    window.__dispatchTauri = (name: string, payload?: unknown) => {
       (listeners[name] || []).forEach((callback) => {
         callback({ payload });
       });
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__getInvocations = () => invocations;
+    window.__getInvocations = () => invocations;
   });
 
   await page.goto(`file://${distPath}`);
@@ -70,8 +67,7 @@ test('opens settings and persists updated preferences with mocked tauri', async 
   await page.selectOption('#settingsSlideshowInterval', '10000');
 
   const invocations = await page.evaluate(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (window as any).__getInvocations();
+    return window.__getInvocations();
   });
 
   expect(invocations).toEqual(
@@ -90,11 +86,11 @@ test('opens settings and persists updated preferences with mocked tauri', async 
 
 test('usage statistics can be disabled', async ({ page }) => {
   await page.addInitScript(() => {
-    const calls: any[] = [];
-    (window as any).calls = calls;
-    (window as any).__TAURI__ = {
+    const calls: Invocation[] = [];
+    window.calls = calls;
+    window.__TAURI__ = {
       core: {
-        invoke: (cmd: string, args: any = {}) => {
+        invoke: (cmd: string, args: InvokeArgs = {}) => {
           calls.push({ cmd, args });
           return Promise.resolve(
             cmd === 'get_settings' ? { usage_stats_enabled: true } : { usage_stats_enabled: false },
@@ -108,17 +104,17 @@ test('usage statistics can be disabled', async ({ page }) => {
   await expect(page.locator('#settingsUsageStats')).toBeChecked();
   await page.locator('#settingsUsageStats').uncheck({ force: true });
   await expect
-    .poll(() => page.evaluate(() => (window as any).calls))
+    .poll(() => page.evaluate(() => window.calls))
     .toContainEqual({ cmd: 'set_settings', args: { update: { usage_stats_enabled: false } } });
 });
 
 test('wait until done toggle persists', async ({ page }) => {
   await page.addInitScript(() => {
-    const calls: any[] = [];
-    (window as any).calls = calls;
-    (window as any).__TAURI__ = {
+    const calls: Invocation[] = [];
+    window.calls = calls;
+    window.__TAURI__ = {
       core: {
-        invoke: (cmd: string, args: any = {}) => {
+        invoke: (cmd: string, args: InvokeArgs = {}) => {
           calls.push({ cmd, args });
           return Promise.resolve(
             cmd === 'get_settings' ? { reminder_require_done: false } : args.update,
@@ -132,15 +128,15 @@ test('wait until done toggle persists', async ({ page }) => {
   await page.locator('[data-tab-target="reminder"]').click();
   await page.locator('#settingsReminderRequireDone').check({ force: true });
   await expect
-    .poll(() => page.evaluate(() => (window as any).calls))
+    .poll(() => page.evaluate(() => window.calls))
     .toContainEqual({ cmd: 'set_settings', args: { update: { reminder_require_done: true } } });
 });
 
 test('show for is disabled while wait until done is on', async ({ page }) => {
   await page.addInitScript(() => {
-    (window as any).__TAURI__ = {
+    window.__TAURI__ = {
       core: {
-        invoke: (cmd: string, args: any = {}) =>
+        invoke: (cmd: string, args: InvokeArgs = {}) =>
           Promise.resolve(
             cmd === 'get_settings'
               ? {
@@ -164,7 +160,7 @@ test('show for is disabled while wait until done is on', async ({ page }) => {
 
 test('reminder settings show folder, persist interval and choose a folder', async ({ page }) => {
   await page.addInitScript(() => {
-    const calls: any[] = [];
+    const calls: Invocation[] = [];
     const settings = {
       reminder_folder: '/exercises',
       reminder_file_count: 13,
@@ -172,9 +168,9 @@ test('reminder settings show folder, persist interval and choose a folder', asyn
       reminder_interval_min: 30,
       reminder_display_s: 60,
     };
-    (window as any).__TAURI__ = {
+    window.__TAURI__ = {
       core: {
-        invoke: (cmd: string, args: any = {}) => {
+        invoke: (cmd: string, args: InvokeArgs = {}) => {
           calls.push({ cmd, args });
           return Promise.resolve(
             cmd === 'get_settings' || cmd === 'choose_reminder_folder'
@@ -185,7 +181,7 @@ test('reminder settings show folder, persist interval and choose a folder', asyn
       },
       event: { listen: () => Promise.resolve(() => {}) },
     };
-    (window as any).calls = calls;
+    window.calls = calls;
   });
   await page.goto(`file://${path.resolve(__dirname, '..', 'dist', 'settings.html')}`);
   await page.locator('[data-tab-target="reminder"]').click();
@@ -195,7 +191,7 @@ test('reminder settings show folder, persist interval and choose a folder', asyn
   await page.locator('#settingsReminderInterval').dispatchEvent('change');
   await page.locator('#settingsReminderChoose').click();
   await expect
-    .poll(() => page.evaluate(() => (window as any).calls))
+    .poll(() => page.evaluate(() => window.calls))
     .toEqual(
       expect.arrayContaining([
         { cmd: 'set_settings', args: { update: { reminder_interval_min: 1 } } },

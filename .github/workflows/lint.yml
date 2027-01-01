@@ -1,9 +1,30 @@
 name: Lint
 on:
   pull_request:
+  push:
+    branches: [master]
 permissions:
   contents: read
 jobs:
+  # Pull requests are covered by pr-title.yml.
+  commits:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-fund --ignore-scripts
+      - name: Check commit messages
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: npx --no-install commitlint --from "$BASE" --to "$HEAD" --verbose
   code:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -17,20 +38,25 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: npx --yes @biomejs/biome@2.6.12 ci .
+      - run: npx --yes @biomejs/biome@2.6.12 ci --error-on-warnings .
+      - run: npm ci --no-fund --ignore-scripts
+      - run: npx --no-install tsc --noEmit
   clippy:
     runs-on: macos-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: src-tauri
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup component add clippy rustfmt
+      - run: rustup target add x86_64-apple-darwin
+      # Legacy macOS crate at the root.
       - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets --target x86_64-apple-darwin -- -D warnings
+      - run: cargo fmt --all -- --check
+        working-directory: src-tauri
       - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: src-tauri
   workflows:
     runs-on: ubuntu-latest
     timeout-minutes: 5
